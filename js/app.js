@@ -16,6 +16,8 @@ let tanqueos = [];
 let lecturas = [];
 let docs = { soat: [], tecnomecanica: [], impuesto: [] };
 let ahorro = {};
+let mants = [];
+let aceiteCfg = null;
 const $ = (id) => document.getElementById(id);
 const pesos = (n) => '$' + Math.round(n).toLocaleString('es-CO');
 const km = (n) => Math.round(n).toLocaleString('es-CO');
@@ -30,7 +32,7 @@ if (texto != null) el.textContent = texto;
 return el;
 }
 function mostrar(vista) {
-for (const v of ['login', 'moto', 'tanqueos', 'documentos']) {
+for (const v of ['login', 'moto', 'tanqueos', 'mantenimiento', 'documentos']) {
 $('vista-' + v).classList.toggle('oculto', v !== vista);
 }
 document.querySelectorAll('#pestanas button').forEach(b =>
@@ -62,6 +64,12 @@ tanqueos = [];
 lecturas = [];
 docs = { soat: [], tecnomecanica: [], impuesto: [] };
 ahorro = {};
+mants = [];
+aceiteCfg = null;
+if ($('popup-mant').open) $('popup-mant').close();
+$('form-mant').reset();
+$('form-aceite').reset();
+$('form-aceite').classList.add('oculto');
 if ($('popup-doc').open) $('popup-doc').close();
 for (const f of ['form-soat', 'form-tecnomecanica', 'form-impuesto']) $(f).reset();
 if ($('popup-km').open) $('popup-km').close();
@@ -69,10 +77,11 @@ for (const f of ['form-km', 'form-moto', 'form-login']) $(f).reset();
 for (const id of ['lista', 'estaciones', 'digitos', 'moto-chips', 'km-mes', 'km-hace', 'rend-pie',
 'contador-tanqueos', 'p-gasto', 'p-rend', 'p-km', 'p-ult',
 'msg-moto', 'msg-login', 'saludo', 'ahorro-tarjetas', 'ahorro-total',
-'lista-soat', 'lista-tecnomecanica', 'lista-impuesto']) {
+'lista-soat', 'lista-tecnomecanica', 'lista-impuesto',
+'lista-mant', 'duraciones', 'talleres', 'm-anio-pie', 'm-aceite-pie', 'm-lav-pie', 'msg-aceite']) {
 $(id).replaceChildren();
 }
-for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult']) $(k).textContent = '–';
+for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav']) $(k).textContent = '–';
 $('g-rend').textContent = 'Sin datos aún';
 $('tablero').classList.add('oculto');
 $('btn-salir').classList.add('oculto');
@@ -90,13 +99,15 @@ $('tablero').classList.add('oculto');
 $('pestanas').classList.add('oculto');
 $('titulo-moto').textContent = 'Registra tu moto para empezar';
 $('campo-companero').classList.remove('oculto');
+$('form-aceite').classList.add('oculto');
 mostrar('moto');
 return;
 }
 llenarFormMoto();
 $('pestanas').classList.remove('oculto');
 mostrar('tanqueos');
-await Promise.all([cargarLecturas(), cargarDocumentos()]);
+$('form-aceite').classList.remove('oculto');
+await Promise.all([cargarLecturas(), cargarDocumentos(), cargarMantenimientos(), cargarAceite()]);
 cargarTanqueos();
 }
 function llenarFormMoto() {
@@ -240,6 +251,7 @@ $('rend-pie').textContent = promedio
 ? 'Promedio de ' + plural(tramos.length, 'tramo') + ' de tanque lleno a tanque lleno.'
 : faltaParaRendimiento() + ' para calcular tus km/galón.';
 $('btn-ir-tanqueo').classList.toggle('oculto', !!promedio);
+pintarMantenimientos();
 $('tablero').classList.remove('oculto');
 }
 $('btn-ir-tanqueo').addEventListener('click', () => {
@@ -331,6 +343,12 @@ $('btn-km').addEventListener('click', () => {
 fk.reset();
 $('msg-km').textContent = '';
 $('km-campos-aditivo').classList.add('oculto');
+$('km-campos-lavada').classList.add('oculto');
+$('km-campo-propina').classList.add('oculto');
+const ultLav = mants.filter(m => m.tipo === 'Lavado').sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+fk.lavada_valor.value = ultLav ? Number(ultLav.costo) - Number(ultLav.propina) : '';
+fk.lavada_lugar.value = ultLav?.taller ?? '';
+fk.lavada_propina.value = Number(ultLav?.propina) || '';
 const ult = ultimoRegistro();
 if (ult) {
 $('km-ultimo').replaceChildren('Último registro: ', crear('b', '', km(ult.km) + ' km'),
@@ -354,6 +372,10 @@ campoFecha.addEventListener('change', pintarDelta);
 $('km-tanquee').addEventListener('change', alternarTanqueo);
 fk.aditivo.addEventListener('change', () =>
 $('km-campos-aditivo').classList.toggle('oculto', !fk.aditivo.checked));
+$('km-lave').addEventListener('change', () =>
+$('km-campos-lavada').classList.toggle('oculto', !$('km-lave').checked));
+fk.lavada_propina_si.addEventListener('change', () =>
+$('km-campo-propina').classList.toggle('oculto', !fk.lavada_propina_si.checked));
 fk.precio_total.addEventListener('input', galonesPopup);
 fk.precio_galon.addEventListener('input', galonesPopup);
 fk.tipo_gasolina.addEventListener('change', sugerirPrecioPopup);
@@ -370,16 +392,23 @@ if (valor < minimo) { msg.textContent = `Es menor que lo registrado hasta esa fe
 if (siguiente && valor > siguiente.km) {
 msg.textContent = `Es mayor que un registro posterior (${km(siguiente.km)} km el ${fechaLarga(siguiente.fecha)}).`; return;
 }
-if (!tanquee && valor === minimo) { msg.textContent = 'Ese kilometraje ya está registrado.'; return; }
+const lave = $('km-lave').checked;
+if (!tanquee && !lave && valor === minimo) { msg.textContent = 'Ese kilometraje ya está registrado.'; return; }
 if (tanquee && !(Number(fk.precio_galon.value) >= 1000 && Number(fk.precio_total.value) > 0)) {
 msg.textContent = 'Escribe el precio del galón y el total tanqueado.'; return;
 }
 if (tanquee && fk.aditivo.checked && !(Number(fk.aditivo_valor.value || 0) >= 0)) {
 msg.textContent = 'El valor del aditivo no puede ser negativo.'; return;
 }
+const valorLavada = Number(fk.lavada_valor.value);
+const propina = lave && fk.lavada_propina_si.checked ? Number(fk.lavada_propina.value) : 0;
+if (lave && !(valorLavada > 0)) { msg.textContent = 'Escribe el valor de la lavada.'; return; }
+if (lave && fk.lavada_propina_si.checked && !(propina > 0)) { msg.textContent = 'Escribe el valor de la propina.'; return; }
 $('km-guardar').disabled = true;
 msg.textContent = '';
-const { error } = tanquee
+const soloLavada = !tanquee && lave && valor === minimo;
+let error = null;
+if (!soloLavada) ({ error } = tanquee
 ? await db.from('tanqueos').insert({
 moto_id: moto.id,
 fecha,
@@ -393,9 +422,22 @@ aditivo: fk.aditivo.checked,
 aditivo_marca: fk.aditivo.checked ? (fk.aditivo_marca.value.trim() || null) : null,
 aditivo_valor: fk.aditivo.checked ? Number(fk.aditivo_valor.value || 0) : 0,
 })
-: await db.from('lecturas_km').insert({ moto_id: moto.id, fecha, kilometraje: valor });
+: await db.from('lecturas_km').insert({ moto_id: moto.id, fecha, kilometraje: valor }));
+if (error) { $('km-guardar').disabled = false; msg.textContent = 'No se guardó: ' + errorAmable(error); return; }
+if (lave) {
+({ error } = await db.from('mantenimientos').insert({
+moto_id: moto.id, tipo: 'Lavado', fecha, kilometraje: valor, cantidad: 1,
+costo: valorLavada + propina, propina, taller: fk.lavada_lugar.value.trim() || null,
+}));
+await cargarMantenimientos();
+}
 $('km-guardar').disabled = false;
-if (error) { msg.textContent = 'No se guardó: ' + errorAmable(error); return; }
+if (error) {
+msg.textContent = (soloLavada ? 'No se guardó la lavada: ' : 'El kilometraje se guardó, pero la lavada no: ') + errorAmable(error);
+await cargarLecturas();
+cargarTanqueos();
+return;
+}
 popup.close();
 await cargarLecturas();
 cargarTanqueos();
@@ -697,5 +739,271 @@ $('doc-guardar').disabled = false;
 if (error) { $('msg-doc').textContent = 'No se guardó: ' + errorAmable(error); return; }
 popupDoc.close();
 await cargarDocumentos();
+pintarTablero();
+});
+const CATALOGO = [
+{ sistema: 'Motor', items: [
+{ t: 'Aceite' }, { t: 'Filtro de aceite' }, { t: 'Filtro de aire' }, { t: 'Bujía' }, { t: 'Refrigerante' }, { t: 'Filtro de gasolina' },
+{ t: 'Limpieza de inyector y cuerpo de aceleración' }, { t: 'Calibración de válvulas' }, { t: 'Empaques y retenedores de motor' }] },
+{ sistema: 'Transmisión', items: [
+{ t: 'Kit de arrastre', pos: ['Completo', 'Cadena', 'Piñón', 'Corona'] }, { t: 'Lubricación y tensión de cadena' },
+{ t: 'Discos de clutch' }, { t: 'Guaya del clutch' }] },
+{ sistema: 'Frenos', items: [
+{ t: 'Pastillas de freno', pos: ['Delanteras', 'Traseras'] }, { t: 'Disco de freno', pos: ['Delantero', 'Trasero'] },
+{ t: 'Líquido de frenos', pos: ['Delantero', 'Trasero', 'Ambos'] }, { t: 'Manguera de freno', pos: ['Delantera', 'Trasera'] },
+{ t: 'Sensor ABS', pos: ['Delantero', 'Trasero'] }] },
+{ sistema: 'Suspensión', items: [
+{ t: 'Aceite de barras', pos: ['Izquierda', 'Derecha', 'Ambas'] }, { t: 'Retenedores de barras', pos: ['Izquierda', 'Derecha', 'Ambas'] },
+{ t: 'Amortiguador trasero (monoshock)' }, { t: 'Bujes del basculante' }, { t: 'Rodamientos de dirección' }] },
+{ sistema: 'Ruedas', items: [
+{ t: 'Llantas', pos: ['Delantera', 'Trasera'] }, { t: 'Válvula de llanta', pos: ['Delantera', 'Trasera'] },
+{ t: 'Rodamientos de rueda', pos: ['Delantera', 'Trasera'] }, { t: 'Despinche', pos: ['Delantera', 'Trasera'] },
+{ t: 'Balanceo', pos: ['Delantera', 'Trasera', 'Ambas'] }] },
+{ sistema: 'Eléctrico', items: [
+{ t: 'Batería' }, { t: 'Bombillo o LED', pos: ['Farola', 'Stop', 'Direccional delantera izquierda', 'Direccional delantera derecha',
+'Direccional trasera izquierda', 'Direccional trasera derecha', 'Placa', 'Tablero'] },
+{ t: 'Fusible' }, { t: 'Regulador o rectificador' }, { t: 'Diagnóstico con escáner' }] },
+{ sistema: 'Controles y cables', items: [
+{ t: 'Guaya del acelerador' }, { t: 'Manigueta', pos: ['Freno', 'Clutch'] }, { t: 'Espejo', pos: ['Izquierdo', 'Derecho'] },
+{ t: 'Puños' }, { t: 'Pedal', pos: ['Freno', 'Cambios'] }] },
+{ sistema: 'Carrocería', items: [
+{ t: 'Bujes antivibrantes' }, { t: 'Carenaje o plásticos', pos: ['Delantero', 'Lateral izquierdo', 'Lateral derecho', 'Trasero'] },
+{ t: 'Sillín' }, { t: 'Guardabarros', pos: ['Delantero', 'Trasero'] }] },
+{ sistema: 'Servicios', items: [
+{ t: 'Mantenimiento general' }, { t: 'Lavado' }, { t: 'Repuesto' }, { t: 'Otro' }] },
+];
+const posicionesDe = (tipo) => CATALOGO.flatMap(g => g.items).find(i => i.t === tipo)?.pos ?? null;
+const RUBROS_DURACION = ['Aceite', 'Pastillas de freno · Delanteras', 'Pastillas de freno · Traseras', 'Llantas · Delantera',
+'Llantas · Trasera', 'Kit de arrastre', 'Filtro de aire', 'Bujía', 'Líquido de frenos', 'Refrigerante', 'Aceite de barras', 'Batería'];
+function esDelRubro(m, rubro) {
+const [tipo, pos] = rubro.split(' · ');
+if (m.tipo !== tipo) return false;
+return !pos || m.posicion === pos || ['Ambos', 'Ambas', 'Completo'].includes(m.posicion);
+}
+async function cargarMantenimientos() {
+const { data, error } = await db
+.from('mantenimientos')
+.select('*, perfiles(nombre)')
+.eq('moto_id', moto.id)
+.order('kilometraje', { ascending: false })
+.order('creado_en', { ascending: false });
+if (error) errorAmable(error);
+mants = data ?? [];
+pintarMantenimientos();
+}
+function duracionesMant() {
+const salida = [];
+for (const rubro of RUBROS_DURACION) {
+const r = mants.filter(m => esDelRubro(m, rubro)).sort((a, b) => a.kilometraje - b.kilometraje);
+const difs = r.slice(1).map((x, i) => x.kilometraje - r[i].kilometraje).filter(d => d > 0);
+if (!difs.length) continue;
+salida.push({ rubro, promedio: difs.reduce((a, b) => a + b, 0) / difs.length });
+}
+return salida;
+}
+function pintarMantenimientos() {
+const haceUnAnio = (Number(hoy().slice(0, 4)) - 1) + hoy().slice(4);
+const delAnio = mants.filter(m => m.fecha > haceUnAnio);
+$('m-anio').textContent = delAnio.length ? pesos(delAnio.reduce((s, m) => s + Number(m.costo), 0)) : '–';
+$('m-anio-pie').textContent = delAnio.length ? plural(delAnio.length, 'registro') : 'Sin registros';
+const aceite = mants.filter(m => m.tipo === 'Aceite').sort((a, b) => b.kilometraje - a.kilometraje)[0];
+$('m-aceite').textContent = aceite ? km(aceite.kilometraje) + ' km' : '–';
+$('m-aceite-pie').textContent = aceite
+? `${fechaLarga(aceite.fecha)} · llevas ${km(Math.max(0, kmActual() - aceite.kilometraje))} km`
+: 'Sin registro';
+pintarAceite(aceite);
+const lavadas = delAnio.filter(m => m.tipo === 'Lavado');
+const propinas = lavadas.reduce((s, m) => s + Number(m.propina), 0);
+$('m-lav').textContent = lavadas.length ? pesos(lavadas.reduce((s, m) => s + Number(m.costo), 0)) : '–';
+$('m-lav-pie').textContent = lavadas.length
+? plural(lavadas.length, 'lavada') + (propinas ? ` · ${pesos(propinas)} en propinas` : '')
+: 'Regístralas en «Actualizar kilometraje»';
+$('duraciones').replaceChildren(...duracionesMant().map(d => {
+const ficha = crear('span', 'duracion', d.rubro + ': ');
+ficha.append(crear('b', '', km(d.promedio) + ' km'));
+return ficha;
+}));
+const talleres = [...new Set(mants.map(m => m.taller).filter(Boolean))];
+$('talleres').replaceChildren(...talleres.map(t => { const o = document.createElement('option'); o.value = t; return o; }));
+const tarjeta = (m) => {
+const cab = crear('div', 'tanqueo-titulo', m.tipo + (m.posicion ? ' · ' + m.posicion : ''));
+if (m.pendiente) cab.append(crear('span', 'etiqueta warn', 'Pendiente'));
+const detalle = [m.marca, m.referencia ? 'ref. ' + m.referencia : '', m.cantidad > 1 ? m.cantidad + ' unidades' : '']
+.filter(Boolean).join(' · ');
+const info = crear('div');
+info.append(cab,
+crear('div', 'meta', `${fechaLarga(m.fecha)} · ${km(m.kilometraje)} km` + (m.taller ? ' · ' + m.taller : '')));
+if (detalle) info.append(crear('div', 'meta', detalle));
+if (m.nota) info.append(crear('div', 'meta', m.nota));
+if (Number(m.propina)) info.append(crear('div', 'meta', 'Incluye propina de ' + pesos(m.propina)));
+if (m.observaciones) info.append(crear('div', 'meta', 'Observaciones: ' + m.observaciones));
+info.append(crear('div', 'meta', 'Registró: ' + (m.perfiles?.nombre ?? '?')));
+const valores = crear('div', 'tanqueo-valores');
+const btn = crear('button', 'btn-borrar', 'Borrar');
+btn.type = 'button';
+btn.addEventListener('click', () => borrarMantenimiento(m));
+valores.append(crear('b', '', pesos(m.costo)), btn);
+const fila = crear('div', 'tanqueo');
+fila.append(info, valores);
+return fila;
+};
+$('lista-mant').replaceChildren(...(mants.length ? mants.map(tarjeta)
+: [crear('p', 'vacio', 'Sin mantenimientos todavía. Toca «+ Registrar» cuando cambies algo.')]));
+}
+async function borrarMantenimiento(m) {
+if (!confirm(`¿Borrar «${m.tipo}» del ${fechaLarga(m.fecha)}? No se puede deshacer.`)) return;
+const { error } = await db.from('mantenimientos').delete().eq('id', m.id);
+if (error) alert('No se borró: ' + errorAmable(error));
+await cargarMantenimientos();
+}
+const popupMant = $('popup-mant');
+const fmant = $('form-mant');
+for (const g of CATALOGO) {
+const grupo = document.createElement('optgroup');
+grupo.label = g.sistema;
+grupo.append(...g.items.map(i => crear('option', '', i.t)));
+fmant.tipo.append(grupo);
+}
+function actualizarPosicion() {
+const pos = posicionesDe(fmant.tipo.value);
+$('mant-campo-posicion').classList.toggle('oculto', !pos);
+$('mant-campo-propina').classList.toggle('oculto', fmant.tipo.value !== 'Lavado');
+fmant.posicion.replaceChildren(...(pos ?? []).map(p => crear('option', '', p)));
+}
+fmant.tipo.addEventListener('change', actualizarPosicion);
+$('btn-mant').addEventListener('click', () => {
+fmant.reset();
+fmant.fecha.value = hoy();
+fmant.kilometraje.value = kmActual() || '';
+$('msg-mant').textContent = '';
+actualizarPosicion();
+popupMant.showModal();
+});
+popupMant.querySelectorAll('[data-cerrar-mant]').forEach(b => b.addEventListener('click', () => popupMant.close()));
+function validarMantenimiento(d) {
+if (!d.tipo) return 'Escoge el repuesto o servicio.';
+if (!d.fecha) return 'Escribe la fecha.';
+if (d.fecha > hoy()) return 'La fecha no puede ser futura.';
+if (!Number.isInteger(d.kilometraje) || d.kilometraje <= 0) return 'Escribe el kilometraje.';
+if (!Number.isInteger(d.cantidad) || d.cantidad < 1 || d.cantidad > 99) return 'La cantidad debe estar entre 1 y 99.';
+if (d.costo == null || !Number.isFinite(d.costo) || d.costo < 0) return 'Escribe el costo total.';
+if (!(d.propina >= 0) || d.propina > d.costo) return 'La propina no puede ser mayor que el costo total.';
+return null;
+}
+fmant.addEventListener('submit', async (e) => {
+e.preventDefault();
+const datos = leerFormulario(fmant);
+datos.observaciones = fmant.observaciones.value.trim() || null;
+datos.pendiente = fmant.pendiente.checked;
+datos.cantidad ??= 1;
+if (!posicionesDe(datos.tipo)) datos.posicion = null;
+datos.propina = datos.tipo === 'Lavado' ? (datos.propina ?? 0) : 0;
+const problema = validarMantenimiento(datos);
+if (problema) { $('msg-mant').textContent = problema; return; }
+$('mant-guardar').disabled = true;
+const { error } = await db.from('mantenimientos').insert({ moto_id: moto.id, ...datos });
+$('mant-guardar').disabled = false;
+if (error) { $('msg-mant').textContent = 'No se guardó: ' + errorAmable(error); return; }
+popupMant.close();
+await cargarMantenimientos();
+});
+const AVISO_DEFECTO = { aviso_km: 500, aviso_dias: 15 };
+async function cargarAceite() {
+const { data, error } = await db.from('aceite_config').select('*').eq('moto_id', moto.id).maybeSingle();
+if (error) errorAmable(error);
+aceiteCfg = data ?? null;
+llenarFormAceite();
+}
+function llenarFormAceite() {
+const f = $('form-aceite');
+f.reset();
+const c = aceiteCfg ?? { modo: 'Fabricante', ...AVISO_DEFECTO };
+for (const campo of ['marca', 'referencia', 'tipo_aceite', 'fab_km', 'fab_meses', 'pref_km', 'pref_meses', 'modo', 'aviso_km', 'aviso_dias']) {
+f[campo].value = c[campo] ?? '';
+}
+}
+function intervaloAceite() {
+if (!aceiteCfg) return null;
+const pref = aceiteCfg.modo === 'Mi preferencia';
+return {
+km: (pref ? aceiteCfg.pref_km : aceiteCfg.fab_km) || null,
+meses: (pref ? aceiteCfg.pref_meses : aceiteCfg.fab_meses) || null,
+modo: aceiteCfg.modo,
+};
+}
+function masMeses(s, n) {
+const d = fechaLocal(s);
+d.setMonth(d.getMonth() + n);
+return d.toLocaleDateString('en-CA');
+}
+function estadoAceite(ultimo) {
+const iv = intervaloAceite();
+if (!ultimo || !iv || (!iv.km && !iv.meses)) return null;
+const usados = kmActual() - ultimo.kilometraje;
+const faltan = iv.km ? iv.km - usados : null;
+const fechaLim = iv.meses ? masMeses(ultimo.fecha, iv.meses) : null;
+const dias = fechaLim ? diasHasta(fechaLim) : null;
+const pctKm = iv.km ? usados / iv.km * 100 : 0;
+const pctT = iv.meses ? (iv.meses * 30.4 - dias) / (iv.meses * 30.4) * 100 : 0;
+const kmMes = kmPorMes();
+const diasPorKm = faltan !== null && kmMes ? faltan / kmMes * 30.4 : null;
+const porTiempo = dias !== null && (diasPorKm === null || dias < diasPorKm);
+return { proximo: iv.km ? ultimo.kilometraje + iv.km : null, faltan, fechaLim, dias, porTiempo, iv,
+pct: Math.min(100, Math.max(0, pctKm, pctT)) };
+}
+const TEXTO_ACEITE = { bad: 'Toca cambio', warn: 'Pronto', ok: 'Al día' };
+function pintarAceite(ultimo) {
+const card = $('ind-aceite');
+const etiqueta = card.querySelector('.etiqueta'), barra = card.querySelector('.vigencia');
+const valor = card.querySelector('.indicador-valor'), pie = card.querySelector('.indicador-pie');
+const ac = estadoAceite(ultimo);
+if (!ac) {
+card.className = 'indicador';
+etiqueta.className = 'etiqueta';
+barra.classList.add('oculto');
+etiqueta.textContent = ultimo ? 'Sin intervalo' : 'Sin registro';
+valor.textContent = ultimo ? 'Llevas ' + km(Math.max(0, kmActual() - ultimo.kilometraje)) + ' km' : 'Sin datos';
+pie.textContent = ultimo ? 'Escribe cada cuánto lo cambias en la pestaña Moto.' : 'Regístralo en la pestaña Mantenimiento.';
+return;
+}
+const avisoKm = aceiteCfg.aviso_km ?? AVISO_DEFECTO.aviso_km, avisoDias = aceiteCfg.aviso_dias ?? AVISO_DEFECTO.aviso_dias;
+const vencido = (ac.faltan !== null && ac.faltan < 0) || (ac.dias !== null && ac.dias < 0);
+const cerca = (ac.faltan !== null && ac.faltan <= avisoKm) || (ac.dias !== null && ac.dias <= avisoDias);
+const estado = vencido ? 'bad' : cerca ? 'warn' : 'ok';
+card.className = 'indicador ' + estado;
+etiqueta.className = 'etiqueta ' + estado;
+etiqueta.textContent = TEXTO_ACEITE[estado];
+valor.textContent = ac.porTiempo
+? (ac.dias < 0 ? `Vencido hace ${plural(-ac.dias, 'día')}` : `Faltan ${plural(ac.dias, 'día')}`)
+: (ac.faltan < 0 ? `Pasado ${km(-ac.faltan)} km` : `Faltan ${km(ac.faltan)} km`);
+pie.textContent = [
+ac.proximo ? `Cambio a los ${km(ac.proximo)} km` : '',
+ac.fechaLim ? `o el ${fechaLarga(ac.fechaLim)}` : '',
+'· ' + ac.iv.modo.toLowerCase(),
+].filter(Boolean).join(' ');
+barra.classList.remove('oculto');
+barra.firstElementChild.style.width = ac.pct + '%';
+}
+$('form-aceite').addEventListener('submit', async (e) => {
+e.preventDefault();
+const msg = $('msg-aceite');
+const d = leerFormulario(e.target);
+const entero = (v, min, max) => v == null || (Number.isInteger(v) && v >= min && v <= max);
+let problema = null;
+if (!entero(d.fab_km, 500, 30000) || !entero(d.pref_km, 500, 30000)) problema = 'Los km deben estar entre 500 y 30.000.';
+else if (!entero(d.fab_meses, 1, 24) || !entero(d.pref_meses, 1, 24)) problema = 'Los meses deben estar entre 1 y 24.';
+else if (!entero(d.aviso_km, 0, 5000) || !entero(d.aviso_dias, 0, 90)) problema = 'El aviso: hasta 5.000 km o 90 días antes.';
+else if (d.modo === 'Mi preferencia' && !d.pref_km && !d.pref_meses) problema = 'Escribe tu preferencia en km o en meses.';
+else if (d.modo === 'Fabricante' && !d.fab_km && !d.fab_meses) problema = 'Escribe la recomendación del fabricante en km o en meses.';
+if (problema) { msg.className = 'mensaje error'; msg.textContent = problema; return; }
+d.aviso_km ??= AVISO_DEFECTO.aviso_km;
+d.aviso_dias ??= AVISO_DEFECTO.aviso_dias;
+const fila = { moto_id: moto.id, ...d };
+const { error } = await db.from('aceite_config').upsert(fila);
+msg.className = 'mensaje' + (error ? ' error' : '');
+msg.textContent = error ? 'No se guardó: ' + errorAmable(error) : 'Aceite guardado ✔';
+if (error) return;
+aceiteCfg = fila;
+llenarFormAceite();
 pintarTablero();
 });

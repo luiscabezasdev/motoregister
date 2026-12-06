@@ -45,10 +45,11 @@ Actualizar kilometraje
 </button>
 </div>
 <div class="indicadores">
-<article class="indicador">
-<div class="indicador-cabeza"><span>Cambio de aceite</span><span class="etiqueta">Próximamente</span></div>
+<article class="indicador" id="ind-aceite">
+<div class="indicador-cabeza"><span>Cambio de aceite</span><span class="etiqueta">Sin registro</span></div>
 <b class="indicador-valor">Sin datos</b>
-<p class="indicador-pie">Llega con el módulo de Mantenimiento.</p>
+<div class="vigencia oculto"><i></i></div>
+<p class="indicador-pie">Regístralo en la pestaña Mantenimiento.</p>
 </article>
 <article class="indicador" id="ind-soat">
 <div class="indicador-cabeza"><span>SOAT</span><span class="etiqueta">Sin registro</span></div>
@@ -74,6 +75,7 @@ Actualizar kilometraje
 <nav id="pestanas" class="pestanas oculto">
 <div class="barra">
 <button type="button" data-vista="tanqueos" class="activa">Tanqueadas</button>
+<button type="button" data-vista="mantenimiento">Mantenimiento</button>
 <button type="button" data-vista="documentos">Documentos</button>
 <button type="button" data-vista="moto">Moto</button>
 </div>
@@ -116,6 +118,32 @@ Actualizar kilometraje
 <button type="submit" class="btn-amarillo ancho">Guardar moto</button>
 <p id="msg-moto" class="mensaje"></p>
 </form>
+<form id="form-aceite" class="tarjeta tarjeta-moto oculto" novalidate>
+<h2>Aceite</h2>
+<p class="sub">El cambio toca con lo primero que se cumpla: los km o los meses.</p>
+<div class="fila">
+<div><label>Marca<input name="marca" maxlength="40" placeholder="Motul"></label></div>
+<div><label>Referencia y viscosidad<input name="referencia" maxlength="40" placeholder="7100 20W-50"></label></div>
+</div>
+<label>Tipo<select name="tipo_aceite"><option value="">—</option><option>Mineral</option><option>Semisintético</option><option>100% sintético</option></select></label>
+<p class="caja-info"><b>Recomendación del fabricante</b> (manual de la moto)</p>
+<div class="fila">
+<div><label>Cada cuántos km<input name="fab_km" type="number" min="500" max="30000" inputmode="numeric"></label></div>
+<div><label>O cada cuántos meses<input name="fab_meses" type="number" min="1" max="24" inputmode="numeric"></label></div>
+</div>
+<p class="caja-info"><b>Mi preferencia</b></p>
+<div class="fila">
+<div><label>Cada cuántos km<input name="pref_km" type="number" min="500" max="30000" inputmode="numeric"></label></div>
+<div><label>O cada cuántos meses<input name="pref_meses" type="number" min="1" max="24" inputmode="numeric"></label></div>
+</div>
+<label>Alertas según<select name="modo"><option>Fabricante</option><option>Mi preferencia</option></select></label>
+<div class="fila">
+<div><label>Avisarme con (km antes)<input name="aviso_km" type="number" min="0" max="5000" inputmode="numeric"></label></div>
+<div><label>O con (días antes)<input name="aviso_dias" type="number" min="0" max="90" inputmode="numeric"></label></div>
+</div>
+<button type="submit" class="btn-amarillo ancho">Guardar aceite</button>
+<p id="msg-aceite" class="mensaje"></p>
+</form>
 </section>
 <section id="vista-tanqueos" class="oculto">
 <div class="kpis">
@@ -134,6 +162,24 @@ Actualizar kilometraje
 El rendimiento se calcula entre dos tanqueadas con <b>tanque lleno</b>: km recorridos ÷ galones
 echados desde la anterior. Si una no fue a tanque lleno, sus galones se suman a la siguiente.</p>
 <div id="lista" class="lista"></div>
+</div>
+</section>
+<section id="vista-mantenimiento" class="oculto">
+<div class="kpis kpis-3">
+<div class="kpi"><small>Gastado en el último año</small><b id="m-anio">–</b><span id="m-anio-pie"></span></div>
+<div class="kpi"><small>Último cambio de aceite</small><b id="m-aceite">–</b><span id="m-aceite-pie"></span></div>
+<div class="kpi"><small>Lavadas en el último año</small><b id="m-lav">–</b><span id="m-lav-pie"></span></div>
+</div>
+<div class="tarjeta">
+<div class="tarjeta-cabeza">
+<div>
+<h2>Historial</h2>
+<p class="sub">Con dos registros del mismo repuesto calculo cuántos kilómetros te duró.</p>
+</div>
+<button type="button" class="btn-amarillo btn-chico" id="btn-mant">+ Registrar</button>
+</div>
+<div id="duraciones" class="duraciones"></div>
+<div id="lista-mant" class="lista"></div>
 </div>
 </section>
 <section id="vista-documentos" class="oculto">
@@ -247,6 +293,41 @@ echados desde la anterior. Si una no fue a tanque lleno, sus galones se suman a 
 <button type="button" class="btn-amarillo" id="doc-guardar">Guardar</button>
 </div>
 </dialog>
+<dialog id="popup-mant" class="popup" aria-labelledby="popup-mant-titulo">
+<form id="form-mant" novalidate>
+<div class="popup-cabeza">
+<h2 id="popup-mant-titulo">Registrar mantenimiento</h2>
+<button type="button" class="popup-cerrar" data-cerrar-mant aria-label="Cerrar">×</button>
+</div>
+<label>Repuesto o servicio<select name="tipo" required></select></label>
+<label id="mant-campo-posicion" class="oculto">Posición<select name="posicion"></select></label>
+<div class="fila">
+<div><label>Marca (opcional)<input name="marca" maxlength="40"></label></div>
+<div><label>Referencia (opcional)<input name="referencia" maxlength="40"></label></div>
+</div>
+<div class="fila">
+<div><label>Fecha<input name="fecha" type="date" required></label></div>
+<div><label>Kilometraje<input name="kilometraje" type="number" min="1" inputmode="numeric" required></label></div>
+</div>
+<div class="fila">
+<div><label>Cantidad<input name="cantidad" type="number" min="1" max="99" inputmode="numeric" value="1"></label></div>
+<div><label>Costo total ($)<input name="costo" type="number" min="0" inputmode="numeric" required></label></div>
+</div>
+<label id="mant-campo-propina" class="oculto">Propina incluida en el costo ($)<input name="propina" type="number" min="0" inputmode="numeric"></label>
+<label>Taller o tienda (opcional)<input name="taller" list="talleres" maxlength="80"></label>
+<label>Nota: recibo, garantía (opcional)<input name="nota" maxlength="120"></label>
+<label>Observaciones del taller (opcional)<textarea name="observaciones" rows="3" maxlength="400"
+placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></textarea></label>
+<label class="opcion"><input name="pendiente" type="checkbox">
+<span><b>Quedó algo pendiente</b><small>Se marca en el historial para no olvidarlo</small></span></label>
+<p id="msg-mant" class="mensaje error"></p>
+<div class="popup-acciones">
+<button type="button" class="btn-gris" data-cerrar-mant>Cancelar</button>
+<button type="submit" class="btn-amarillo" id="mant-guardar">Guardar</button>
+</div>
+</form>
+</dialog>
+<datalist id="talleres"></datalist>
 <datalist id="aseguradoras">
 <option>SURA</option><option>Seguros Bolívar</option><option>Seguros del Estado</option><option>La Previsora</option>
 <option>AXA Colpatria</option><option>Mundial de Seguros</option><option>Allianz</option><option>HDI Seguros</option><option>Solidaria</option>
@@ -297,6 +378,21 @@ echados desde la anterior. Si una no fue a tanque lleno, sus galones se suman a 
 <div class="fila oculto" id="km-campos-aditivo">
 <div><label>Aditivo (marca)<input name="aditivo_marca" maxlength="40"></label></div>
 <div><label>Valor del aditivo ($)<input name="aditivo_valor" type="number" min="0" inputmode="numeric"></label></div>
+</div>
+</div>
+<label class="opcion">
+<input type="checkbox" id="km-lave">
+<span><b>Lavé la moto</b><small>Queda en Mantenimiento con su valor y la propina aparte</small></span>
+</label>
+<div id="km-campos-lavada" class="oculto">
+<div class="fila">
+<div><label>Valor de la lavada ($)<input name="lavada_valor" type="number" min="0" inputmode="numeric"></label></div>
+<div><label>Lugar (opcional)<input name="lavada_lugar" list="talleres" maxlength="80"></label></div>
+</div>
+<label class="opcion"><input name="lavada_propina_si" type="checkbox">
+<span><b>Di propina</b><small>Se suma al costo y se guarda aparte</small></span></label>
+<div id="km-campo-propina" class="oculto">
+<label>Propina ($)<input name="lavada_propina" type="number" min="0" inputmode="numeric"></label>
 </div>
 </div>
 <p id="msg-km" class="mensaje error"></p>
