@@ -156,11 +156,15 @@ textarea { resize:vertical; min-height:72px; }
 .periodos button { padding:8px 14px; border-radius:999px; background:var(--panel-2); color:var(--suave);
 border:1px solid var(--borde); font-size:.85rem; font-weight:600; }
 .periodos button.activo { background:var(--amarillo); border-color:var(--amarillo); color:#16181d; }
+.recordatorio { margin-bottom:20px; border-style:dashed; border-color:rgba(255,207,46,.45); }
+.recordatorio-total { color:var(--amarillo); font:800 1.3rem var(--mono); white-space:nowrap; }
+.recordatorio .cat-barra i { background:var(--verde); }
 .gastos { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:16px; align-items:start; }
 .categorias, .movimientos { display:grid; gap:12px; margin-top:12px; }
 .categoria { display:grid; grid-template-columns:1fr auto; gap:4px 12px; font-size:.9rem; }
 .categoria b { font-family:var(--mono); }
 .categoria small { color:var(--suave); font-size:.76rem; }
+.categoria > small { grid-column:1 / -1; }
 .cat-barra { grid-column:1 / -1; height:6px; border-radius:3px; background:var(--borde-2); overflow:hidden; }
 .cat-barra i { display:block; height:100%; width:0; background:var(--amarillo); }
 .movimiento { display:flex; justify-content:space-between; gap:12px; padding-bottom:10px; border-bottom:1px solid var(--borde); }

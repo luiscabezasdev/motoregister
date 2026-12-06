@@ -80,7 +80,7 @@ for (const id of ['lista', 'estaciones', 'digitos', 'moto-chips', 'km-mes', 'km-
 'lista-soat', 'lista-tecnomecanica', 'lista-impuesto',
 'lista-mant', 'duraciones', 'talleres', 'm-anio-pie', 'm-aceite-pie', 'm-lav-pie', 'msg-aceite',
 'gt-rango', 'gt-total-pie', 'gt-mes-pie', 'gt-km-pie', 'gt-costo-km-pie',
-'gt-categorias', 'gt-lista', 'gt-contador']) {
+'gt-categorias', 'gt-lista', 'gt-contador', 'gt-ahorro', 'gt-ahorro-total']) {
 $(id).replaceChildren();
 }
 for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
@@ -588,11 +588,38 @@ card.append(
 crear('p', 'ahorro-resultado', resultado),
 crear('p', 'ahorro-siguiente', `Siguiente: ${fechaLarga(p.sigFecha)} ≈ ${pesos(p.sigValor)}. Después de este pago, aparta ${pesos(p.sigMensual)} al mes durante ${plural(p.sigMeses, 'mes')}.`),
 );
-total += p.faltante > 0 && p.aportes > 0 ? p.necesario : p.sigMensual;
+total += cuotaMensual(p).valor;
 return card;
 });
 $('ahorro-tarjetas').replaceChildren(...tarjetas);
 $('ahorro-total').textContent = total ? pesos(total) : '—';
+pintarRecordatorio();
+}
+function cuotaMensual(p) {
+return p.faltante > 0 && p.aportes > 0
+? { valor: p.necesario, fecha: p.fecha, meta: p.valor }
+: { valor: p.sigMensual, fecha: p.sigFecha, meta: p.sigValor };
+}
+function pintarRecordatorio() {
+let total = 0;
+const filas = Object.keys(NOMBRE_DOC).map(tipo => planAhorro(tipo)).filter(Boolean).map(p => {
+const cuota = cuotaMensual(p);
+total += cuota.valor;
+const fila = crear('div', 'categoria');
+const nombre = crear('span', '', NOMBRE_DOC[p.tipo] + ' ');
+nombre.append(crear('small', '', `pago el ${fechaLarga(cuota.fecha)} ≈ ${pesos(cuota.meta)}`));
+const ahorradoMeta = cuota.fecha === p.fecha ? p.ahorrado : 0;
+const barra = crear('div', 'cat-barra');
+const relleno = crear('i');
+relleno.style.width = (cuota.meta ? Math.min(100, ahorradoMeta / cuota.meta * 100) : 0) + '%';
+barra.append(relleno);
+fila.append(nombre, crear('b', '', pesos(cuota.valor) + '/mes'), barra,
+crear('small', '', ahorradoMeta ? `Llevas ${pesos(ahorradoMeta)} ahorrados` : 'Aún sin ahorro registrado'));
+return fila;
+});
+$('gt-ahorro-total').textContent = total ? pesos(total) + '/mes' : '—';
+$('gt-ahorro').replaceChildren(...(filas.length ? filas
+: [crear('p', 'vacio', 'Registra tus documentos en la pestaña Documentos para calcular cuánto apartar.')]));
 }
 async function guardarPlan(tipo, columna, input) {
 const n = input.value === '' ? 0 : Number(input.value);
