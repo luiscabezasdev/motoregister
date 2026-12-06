@@ -50,15 +50,17 @@ Actualizar kilometraje
 <b class="indicador-valor">Sin datos</b>
 <p class="indicador-pie">Llega con el módulo de Mantenimiento.</p>
 </article>
-<article class="indicador">
-<div class="indicador-cabeza"><span>SOAT</span><span class="etiqueta">Próximamente</span></div>
+<article class="indicador" id="ind-soat">
+<div class="indicador-cabeza"><span>SOAT</span><span class="etiqueta">Sin registro</span></div>
 <b class="indicador-valor">Sin fecha</b>
-<p class="indicador-pie">Llega con el módulo de Documentos.</p>
+<div class="vigencia oculto"><i></i></div>
+<p class="indicador-pie">Regístralo en la pestaña Documentos.</p>
 </article>
-<article class="indicador">
-<div class="indicador-cabeza"><span>Tecnomecánica</span><span class="etiqueta">Próximamente</span></div>
+<article class="indicador" id="ind-rtm">
+<div class="indicador-cabeza"><span>Tecnomecánica</span><span class="etiqueta">Sin registro</span></div>
 <b class="indicador-valor">Sin fecha</b>
-<p class="indicador-pie">Llega con el módulo de Documentos.</p>
+<div class="vigencia oculto"><i></i></div>
+<p class="indicador-pie">Regístrala en la pestaña Documentos.</p>
 </article>
 <article class="indicador" id="ind-rend">
 <div class="indicador-cabeza"><span>Rendimiento promedio</span><span class="etiqueta" id="rend-etiqueta">Pendiente</span></div>
@@ -72,6 +74,7 @@ Actualizar kilometraje
 <nav id="pestanas" class="pestanas oculto">
 <div class="barra">
 <button type="button" data-vista="tanqueos" class="activa">Tanqueadas</button>
+<button type="button" data-vista="documentos">Documentos</button>
 <button type="button" data-vista="moto">Moto</button>
 </div>
 </nav>
@@ -133,7 +136,121 @@ echados desde la anterior. Si una no fue a tanque lleno, sus galones se suman a 
 <div id="lista" class="lista"></div>
 </div>
 </section>
+<section id="vista-documentos" class="oculto">
+<div class="tarjeta">
+<div class="tarjeta-cabeza">
+<div>
+<h2>Plan de ahorro</h2>
+<p class="sub">Proyecta el valor del próximo pago con el alza anual y te dice cuánto apartar al mes según lo que ya tienes.</p>
+</div>
+</div>
+<div id="ahorro-tarjetas" class="ahorro"></div>
+<p class="ahorro-total">Para cubrir todo a tiempo: <b id="ahorro-total">—</b> al mes</p>
+</div>
+<div class="documentos">
+<div class="tarjeta">
+<div class="tarjeta-cabeza">
+<h2>SOAT</h2>
+<button type="button" class="btn-amarillo" data-abrir-doc="soat">+ Registrar</button>
+</div>
+<div id="lista-soat" class="lista-doc"></div>
+</div>
+<div class="tarjeta">
+<div class="tarjeta-cabeza">
+<h2>Tecnomecánica</h2>
+<button type="button" class="btn-amarillo" data-abrir-doc="tecnomecanica">+ Registrar</button>
+</div>
+<div id="lista-tecnomecanica" class="lista-doc"></div>
+</div>
+<div class="tarjeta">
+<div class="tarjeta-cabeza">
+<h2>Impuesto vehicular</h2>
+<button type="button" class="btn-amarillo" data-abrir-doc="impuesto">+ Registrar</button>
+</div>
+<div id="lista-impuesto" class="lista-doc"></div>
+</div>
+</div>
+</section>
 </main>
+<dialog id="popup-doc" class="popup">
+<div class="popup-cabeza">
+<h2 id="popup-doc-titulo">Registrar documento</h2>
+<button type="button" class="popup-cerrar" data-cerrar-doc aria-label="Cerrar">×</button>
+</div>
+<form id="form-soat" class="form-doc" novalidate>
+<div class="fila">
+<div><label>Aseguradora<input name="aseguradora" list="aseguradoras" maxlength="60" required></label></div>
+<div><label>N.º de póliza<input name="poliza" maxlength="40"></label></div>
+</div>
+<div class="fila">
+<div><label>Vigente desde<input name="desde" type="date" required></label></div>
+<div><label>Vence<input name="hasta" type="date" required></label></div>
+</div>
+<div class="fila">
+<div><label>Valor pagado ($)<input name="valor" type="number" min="0" inputmode="numeric" required></label></div>
+<div><label>Dónde lo compraste<select name="canal">
+<option>Web de la aseguradora</option><option>App o banco</option><option>Punto físico</option><option>Otro</option>
+</select></label></div>
+</div>
+<label>Nota (opcional)<input name="nota" maxlength="120"></label>
+</form>
+<form id="form-tecnomecanica" class="form-doc" novalidate>
+<div class="fila">
+<div><label>CDA (dónde la hiciste)<input name="cda" maxlength="80" required></label></div>
+<div><label>N.º de certificado<input name="certificado" maxlength="40"></label></div>
+</div>
+<div class="fila">
+<div><label>Fecha de revisión<input name="fecha" type="date" required></label></div>
+<div><label>Vence<input name="vence" type="date" required></label></div>
+</div>
+<div class="fila">
+<div><label>Valor pagado ($)<input name="valor" type="number" min="0" inputmode="numeric" required></label></div>
+<div><label>Resultado<select name="resultado"><option>Aprobada</option><option>Rechazada</option></select></label></div>
+</div>
+<div class="fila">
+<div><label>Kilometraje<input name="kilometraje" type="number" min="1" inputmode="numeric"></label></div>
+<div><label>Nota (opcional)<input name="nota" maxlength="120"></label></div>
+</div>
+</form>
+<form id="form-impuesto" class="form-doc" novalidate>
+<p class="popup-ayuda">Lo pagan las motos de más de 125 cc. Los datos salen de la factura de Hacienda.</p>
+<div class="fila">
+<div><label>Año gravable<input name="anio" type="number" min="2000" max="2100" inputmode="numeric" required></label></div>
+<div><label>N.º de factura (opcional)<input name="referencia" maxlength="40"></label></div>
+</div>
+<div class="fila">
+<div><label>Avalúo comercial ($)<input name="avaluo" type="number" min="0" inputmode="numeric"></label></div>
+<div><label>Tarifa (%)<input name="tarifa" type="number" min="0" max="10" step="0.01" inputmode="decimal"></label></div>
+</div>
+<div class="fila">
+<div><label>Impuesto ($)<input name="impuesto" type="number" min="0" inputmode="numeric" required></label></div>
+<div><label>Semaforización ($)<input name="semaforizacion" type="number" min="0" inputmode="numeric"></label></div>
+</div>
+<div class="fila">
+<div><label>Descuento pronto pago ($)<input name="descuento" type="number" min="0" inputmode="numeric"></label></div>
+<div><label>Total pagado ($)<input name="valor" type="number" min="0" inputmode="numeric" required></label></div>
+</div>
+<div class="fila">
+<div><label>Fecha de pago<input name="fecha" type="date" required></label></div>
+<div><label>Fecha límite del próximo año<input name="limite_proximo" type="date"></label></div>
+</div>
+<div class="fila">
+<div><label>Dónde lo pagaste<select name="canal">
+<option>Web de Hacienda</option><option>PSE o banco</option><option>Punto físico</option><option>Otro</option>
+</select></label></div>
+<div><label>Nota (opcional)<input name="nota" maxlength="120"></label></div>
+</div>
+</form>
+<p id="msg-doc" class="mensaje error"></p>
+<div class="popup-acciones">
+<button type="button" class="btn-gris" data-cerrar-doc>Cancelar</button>
+<button type="button" class="btn-amarillo" id="doc-guardar">Guardar</button>
+</div>
+</dialog>
+<datalist id="aseguradoras">
+<option>SURA</option><option>Seguros Bolívar</option><option>Seguros del Estado</option><option>La Previsora</option>
+<option>AXA Colpatria</option><option>Mundial de Seguros</option><option>Allianz</option><option>HDI Seguros</option><option>Solidaria</option>
+</datalist>
 <dialog id="popup-km" class="popup" aria-labelledby="popup-km-titulo">
 <form id="form-km" novalidate>
 <div class="popup-cabeza">
