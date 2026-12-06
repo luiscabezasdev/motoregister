@@ -151,6 +151,22 @@ textarea { resize:vertical; min-height:72px; }
 .duracion { padding:8px 12px; border-radius:10px; background:var(--panel-2); border:1px solid var(--borde); font-size:.8rem; color:var(--suave); }
 .duracion b { color:var(--texto); font-family:var(--mono); }
 .popup .form-doc .fila { gap:0 10px; }
+.tarjeta-periodo { margin-bottom:20px; }
+.periodos { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.periodos button { padding:8px 14px; border-radius:999px; background:var(--panel-2); color:var(--suave);
+border:1px solid var(--borde); font-size:.85rem; font-weight:600; }
+.periodos button.activo { background:var(--amarillo); border-color:var(--amarillo); color:#16181d; }
+.gastos { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:16px; align-items:start; }
+.categorias, .movimientos { display:grid; gap:12px; margin-top:12px; }
+.categoria { display:grid; grid-template-columns:1fr auto; gap:4px 12px; font-size:.9rem; }
+.categoria b { font-family:var(--mono); }
+.categoria small { color:var(--suave); font-size:.76rem; }
+.cat-barra { grid-column:1 / -1; height:6px; border-radius:3px; background:var(--borde-2); overflow:hidden; }
+.cat-barra i { display:block; height:100%; width:0; background:var(--amarillo); }
+.movimiento { display:flex; justify-content:space-between; gap:12px; padding-bottom:10px; border-bottom:1px solid var(--borde); }
+.movimiento:last-child { border-bottom:0; }
+.movimiento .meta { color:var(--suave); font-size:.78rem; margin-top:2px; }
+.movimiento b { font-family:var(--mono); white-space:nowrap; }
 .popup { width:min(460px, calc(100% - 24px)); max-height:calc(100dvh - 24px); overflow-y:auto; color:var(--texto);
 background:#1b1d22; border:1px solid var(--borde); border-radius:18px; padding:22px; box-shadow:0 24px 60px rgba(0,0,0,.5); }
 .popup::backdrop { background:rgba(10,11,13,.7); }
@@ -178,6 +194,7 @@ appearance:textfield; -moz-appearance:textfield; }
 .tablero { grid-template-columns:minmax(0,1fr); }
 .kpis { grid-template-columns:repeat(2, minmax(0,1fr)); }
 .kpis-3 .kpi:last-child { grid-column:1 / -1; }
+.gastos { grid-template-columns:minmax(0,1fr); }
 .lema { display:none; }
 .usuario { margin-left:auto; }
 }

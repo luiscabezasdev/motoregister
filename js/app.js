@@ -32,7 +32,7 @@ if (texto != null) el.textContent = texto;
 return el;
 }
 function mostrar(vista) {
-for (const v of ['login', 'moto', 'tanqueos', 'mantenimiento', 'documentos']) {
+for (const v of ['login', 'moto', 'tanqueos', 'mantenimiento', 'documentos', 'gastos']) {
 $('vista-' + v).classList.toggle('oculto', v !== vista);
 }
 document.querySelectorAll('#pestanas button').forEach(b =>
@@ -78,10 +78,15 @@ for (const id of ['lista', 'estaciones', 'digitos', 'moto-chips', 'km-mes', 'km-
 'contador-tanqueos', 'p-gasto', 'p-rend', 'p-km', 'p-ult',
 'msg-moto', 'msg-login', 'saludo', 'ahorro-tarjetas', 'ahorro-total',
 'lista-soat', 'lista-tecnomecanica', 'lista-impuesto',
-'lista-mant', 'duraciones', 'talleres', 'm-anio-pie', 'm-aceite-pie', 'm-lav-pie', 'msg-aceite']) {
+'lista-mant', 'duraciones', 'talleres', 'm-anio-pie', 'm-aceite-pie', 'm-lav-pie', 'msg-aceite',
+'gt-rango', 'gt-total-pie', 'gt-mes-pie', 'gt-km-pie', 'gt-costo-km-pie',
+'gt-categorias', 'gt-lista', 'gt-contador']) {
 $(id).replaceChildren();
 }
-for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav']) $(k).textContent = '–';
+for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
+'gt-total', 'gt-mes', 'gt-km', 'gt-costo-km']) $(k).textContent = '–';
+elegirPeriodo('mes', false);
+$('gt-desde').value = $('gt-hasta').value = '';
 $('g-rend').textContent = 'Sin datos aún';
 $('tablero').classList.add('oculto');
 $('btn-salir').classList.add('oculto');
@@ -200,6 +205,7 @@ $('p-gasto').textContent = tanqueos.length ? plural(tanqueos.length, 'tanqueada'
 $('p-rend').textContent = promedio ? 'Promedio de ' + plural(tramos.length, 'tramo') : faltaParaRendimiento();
 $('p-km').textContent = kmTotal ? `Sobre ${km(kmTotal)} km medidos` : 'Se calcula al comparar 2 llenados';
 $('p-ult').textContent = tramos.length ? `Tramo de ${km(tramos.at(-1).kmTramo)} km` : 'Disponible tras la próxima tanqueada llena';
+pintarGastos();
 }
 function registrosKm() {
 const lista = [
@@ -641,6 +647,7 @@ const lista = $('lista-' + tipo);
 lista.replaceChildren(...(docs[tipo].length ? docs[tipo].map(r => tarjeta(tipo, r))
 : [crear('p', 'vacio', `Sin registros. Toca «+ Registrar» cuando ${tipo === 'impuesto' ? 'pagues' : 'compres o renueves'}.`)]));
 }
+pintarGastos();
 }
 async function borrarDocumento(tipo, r) {
 if (!confirm(`¿Borrar este registro de ${NOMBRE_DOC[tipo]}? No se puede deshacer.`)) return;
@@ -849,6 +856,7 @@ return fila;
 };
 $('lista-mant').replaceChildren(...(mants.length ? mants.map(tarjeta)
 : [crear('p', 'vacio', 'Sin mantenimientos todavía. Toca «+ Registrar» cuando cambies algo.')]));
+pintarGastos();
 }
 async function borrarMantenimiento(m) {
 if (!confirm(`¿Borrar «${m.tipo}» del ${fechaLarga(m.fecha)}? No se puede deshacer.`)) return;
@@ -1007,3 +1015,106 @@ aceiteCfg = fila;
 llenarFormAceite();
 pintarTablero();
 });
+let periodo = 'mes';
+const diaSiguiente = (s) => { const d = fechaLocal(s); d.setDate(d.getDate() + 1); return d.toLocaleDateString('en-CA'); };
+function rangoGastos() {
+const h = hoy();
+if (periodo === 'mes') return { desde: diaSiguiente(masMeses(h, -1)), hasta: h };
+if (periodo === 'anio') return { desde: diaSiguiente(masMeses(h, -12)), hasta: h };
+if (periodo === 'todo') return { desde: null, hasta: h };
+return { desde: $('gt-desde').value || null, hasta: $('gt-hasta').value || h };
+}
+function movimientos() {
+const lista = [];
+for (const t of tanqueos) {
+lista.push({ fecha: t.fecha, categoria: 'Gasolina', titulo: 'Gasolina ' + t.tipo_gasolina.toLowerCase(),
+detalle: [t.estacion, Number(t.galones).toFixed(2).replace('.', ',') + ' gal',
+t.aditivo ? 'con aditivo' : ''].filter(Boolean).join(' · '),
+valor: Number(t.precio_total) + Number(t.aditivo_valor) });
+}
+for (const m of mants) {
+const lavado = m.tipo === 'Lavado';
+lista.push({ fecha: m.fecha, categoria: lavado ? 'Lavadas' : 'Mantenimiento',
+titulo: lavado ? 'Lavada' : m.tipo + (m.posicion ? ' · ' + m.posicion : ''),
+detalle: [m.taller, Number(m.propina) ? 'propina ' + pesos(m.propina) : ''].filter(Boolean).join(' · '),
+valor: Number(m.costo) });
+}
+for (const r of docs.soat) lista.push({ fecha: r.desde, categoria: 'SOAT', titulo: 'SOAT', detalle: r.aseguradora, valor: Number(r.valor) });
+for (const r of docs.tecnomecanica) lista.push({ fecha: r.fecha, categoria: 'Tecnomecánica', titulo: 'Tecnomecánica', detalle: r.cda, valor: Number(r.valor) });
+for (const r of docs.impuesto) lista.push({ fecha: r.fecha, categoria: 'Impuesto', titulo: 'Impuesto vehicular', detalle: 'Año gravable ' + r.anio, valor: Number(r.valor) });
+return lista;
+}
+const CATEGORIAS = ['Gasolina', 'Mantenimiento', 'Lavadas', 'SOAT', 'Tecnomecánica', 'Impuesto'];
+function kmEnPeriodo(desde, hasta) {
+const regs = registrosKm().filter(r => r.fecha <= hasta);
+if (!regs.length) return null;
+const antes = desde ? regs.filter(r => r.fecha < desde) : [];
+const dentro = regs.filter(r => !desde || r.fecha >= desde);
+if (!dentro.length) return null;
+const inicio = antes.length ? Math.max(...antes.map(r => r.km)) : Math.min(...dentro.map(r => r.km));
+return Math.max(0, Math.max(...regs.map(r => r.km)) - inicio);
+}
+function pintarGastos() {
+if (!moto) return;
+let { desde, hasta } = rangoGastos();
+if (desde && desde > hasta) {
+$('gt-rango').textContent = 'La fecha «desde» debe ser anterior a «hasta».';
+return;
+}
+const todos = movimientos();
+if (!desde) desde = todos.map(g => g.fecha).sort()[0] ?? null;
+const delPeriodo = todos.filter(g => (!desde || g.fecha >= desde) && g.fecha <= hasta)
+.sort((a, b) => b.fecha.localeCompare(a.fecha));
+const total = delPeriodo.reduce((s, g) => s + g.valor, 0);
+$('gt-rango').textContent = desde ? `Del ${fechaLarga(desde)} al ${fechaLarga(hasta)}` : 'Aún no hay gastos registrados';
+const dias = desde ? Math.round((fechaLocal(hasta) - fechaLocal(desde)) / 86400000) + 1 : 0;
+const meses = dias / 30.4;
+$('gt-total').textContent = pesos(total);
+$('gt-total-pie').textContent = plural(delPeriodo.length, 'movimiento');
+$('gt-mes').textContent = dias >= 28 && total ? pesos(total / meses) : '–';
+$('gt-mes-pie').textContent = dias >= 28 ? `En ${meses.toFixed(1).replace('.', ',')} meses` : 'Elige un periodo de un mes o más';
+const kms = desde ? kmEnPeriodo(desde, hasta) : null;
+$('gt-km').textContent = kms ? km(kms) : '–';
+$('gt-km-pie').textContent = kms ? 'Según tus registros de km' : 'Faltan registros de km en el periodo';
+$('gt-costo-km').textContent = kms && total ? pesos(total / kms) : '–';
+$('gt-costo-km-pie').textContent = kms && total ? 'Todos los gastos ÷ km' : 'Necesita gastos y km';
+const porCat = CATEGORIAS.map(c => ({ c, valor: delPeriodo.filter(g => g.categoria === c).reduce((s, g) => s + g.valor, 0) }))
+.filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor);
+const mayor = porCat[0]?.valor ?? 1;
+$('gt-categorias').replaceChildren(...(porCat.length ? porCat.map(x => {
+const fila = crear('div', 'categoria');
+const nombre = crear('span', '', x.c + ' ');
+nombre.append(crear('small', '', Math.round(x.valor / total * 100) + ' %'));
+const barra = crear('div', 'cat-barra');
+const relleno = crear('i');
+relleno.style.width = (x.valor / mayor * 100) + '%';
+barra.append(relleno);
+fila.append(nombre, crear('b', '', pesos(x.valor)), barra);
+return fila;
+}) : [crear('p', 'vacio', 'Sin gastos en este periodo.')]));
+$('gt-contador').textContent = delPeriodo.length ? plural(delPeriodo.length, 'registro') : '';
+$('gt-lista').replaceChildren(...(delPeriodo.length ? delPeriodo.map(g => {
+const fila = crear('div', 'movimiento');
+const info = crear('div');
+info.append(crear('div', '', g.titulo),
+crear('div', 'meta', [fechaLarga(g.fecha), g.categoria === 'Mantenimiento' ? 'Mantenimiento' : '', g.detalle]
+.filter(Boolean).join(' · ')));
+fila.append(info, crear('b', '', pesos(g.valor)));
+return fila;
+}) : [crear('p', 'vacio', 'Sin movimientos en este periodo.')]));
+}
+function elegirPeriodo(nuevo, repintar = true) {
+if (nuevo === 'rango' && !$('gt-desde').value) {
+const r = rangoGastos();
+$('gt-desde').value = r.desde ?? '';
+$('gt-hasta').value = r.hasta;
+}
+periodo = nuevo;
+document.querySelectorAll('[data-periodo]').forEach(b => b.classList.toggle('activo', b.dataset.periodo === nuevo));
+$('gt-fechas').classList.toggle('oculto', nuevo !== 'rango');
+if (repintar) pintarGastos();
+}
+document.querySelectorAll('[data-periodo]').forEach(b => b.addEventListener('click', () => elegirPeriodo(b.dataset.periodo)));
+$('gt-desde').addEventListener('change', pintarGastos);
+$('gt-hasta').addEventListener('change', pintarGastos);
+$('gt-hasta').max = $('gt-desde').max = hoy();

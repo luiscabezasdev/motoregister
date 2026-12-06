@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=b94b2974">
+<link rel="stylesheet" href="css/estilos.css?v=7a5d1588">
 </head>
 <body>
 <header class="cabecera">
@@ -77,6 +77,7 @@ Actualizar kilometraje
 <button type="button" data-vista="tanqueos" class="activa">Tanqueadas</button>
 <button type="button" data-vista="mantenimiento">Mantenimiento</button>
 <button type="button" data-vista="documentos">Documentos</button>
+<button type="button" data-vista="gastos">Gastos</button>
 <button type="button" data-vista="moto">Moto</button>
 </div>
 </nav>
@@ -180,6 +181,45 @@ echados desde la anterior. Si una no fue a tanque lleno, sus galones se suman a 
 </div>
 <div id="duraciones" class="duraciones"></div>
 <div id="lista-mant" class="lista"></div>
+</div>
+</section>
+<section id="vista-gastos" class="oculto">
+<div class="tarjeta tarjeta-periodo">
+<div class="tarjeta-cabeza">
+<div>
+<h2>Gastos</h2>
+<p class="sub" id="gt-rango"></p>
+</div>
+</div>
+<div class="periodos" role="group" aria-label="Periodo">
+<button type="button" data-periodo="mes" class="activo">Último mes</button>
+<button type="button" data-periodo="anio">Último año</button>
+<button type="button" data-periodo="todo">Todo</button>
+<button type="button" data-periodo="rango">Elegir fechas</button>
+</div>
+<div class="fila oculto" id="gt-fechas">
+<div><label>Desde<input type="date" id="gt-desde"></label></div>
+<div><label>Hasta<input type="date" id="gt-hasta"></label></div>
+</div>
+</div>
+<div class="kpis">
+<div class="kpi"><small>Total gastado</small><b id="gt-total">–</b><span id="gt-total-pie"></span></div>
+<div class="kpi"><small>Promedio al mes</small><b id="gt-mes">–</b><span id="gt-mes-pie"></span></div>
+<div class="kpi"><small>Km recorridos</small><b id="gt-km">–</b><span id="gt-km-pie"></span></div>
+<div class="kpi"><small>Costo por km</small><b id="gt-costo-km">–</b><span id="gt-costo-km-pie"></span></div>
+</div>
+<div class="gastos">
+<div class="tarjeta">
+<h2>Por categoría</h2>
+<div id="gt-categorias" class="categorias"></div>
+</div>
+<div class="tarjeta">
+<div class="tarjeta-cabeza">
+<h2>Movimientos</h2>
+<span class="contador" id="gt-contador"></span>
+</div>
+<div id="gt-lista" class="movimientos"></div>
+</div>
 </div>
 </section>
 <section id="vista-documentos" class="oculto">
@@ -406,6 +446,6 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=03cac879"></script>
+<script src="js/app.js?v=5624edc1"></script>
 </body>
 </html>
