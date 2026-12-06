@@ -146,6 +146,10 @@ border-top:3px solid var(--borde-2); border-radius:14px; padding:14px 16px; }
 .tarjeta-moto + .tarjeta-moto { margin-top:16px; }
 .btn-chico { padding:8px 14px; font-size:.85rem; }
 textarea { resize:vertical; min-height:72px; }
+.buscador { display:flex; align-items:center; gap:12px; margin:4px 0 14px; }
+.buscador input { margin:0; flex:1; }
+.buscador .contador { white-space:nowrap; }
+.buscador .contador:empty { display:none; }
 .duraciones { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 14px; }
 .duraciones:empty { display:none; }
 .duracion { padding:8px 12px; border-radius:10px; background:var(--panel-2); border:1px solid var(--borde); font-size:.8rem; color:var(--suave); }

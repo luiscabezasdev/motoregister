@@ -69,6 +69,7 @@ aceiteCfg = null;
 if ($('popup-mant').open) $('popup-mant').close();
 $('form-mant').reset();
 $('form-aceite').reset();
+$('mant-buscar').value = '';
 $('form-aceite').classList.add('oculto');
 if ($('popup-doc').open) $('popup-doc').close();
 for (const f of ['form-soat', 'form-tecnomecanica', 'form-impuesto']) $(f).reset();
@@ -80,7 +81,7 @@ for (const id of ['lista', 'estaciones', 'digitos', 'moto-chips', 'km-mes', 'km-
 'lista-soat', 'lista-tecnomecanica', 'lista-impuesto',
 'lista-mant', 'duraciones', 'talleres', 'm-anio-pie', 'm-aceite-pie', 'm-lav-pie', 'msg-aceite',
 'gt-rango', 'gt-total-pie', 'gt-mes-pie', 'gt-km-pie', 'gt-costo-km-pie',
-'gt-categorias', 'gt-lista', 'gt-contador', 'gt-ahorro', 'gt-ahorro-total']) {
+'gt-categorias', 'gt-lista', 'gt-contador', 'gt-ahorro', 'gt-ahorro-total', 'mant-resultado']) {
 $(id).replaceChildren();
 }
 for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
@@ -763,6 +764,9 @@ $('doc-guardar').addEventListener('click', async () => {
 const datos = leerFormulario($('form-' + tipoDoc));
 const problema = validarDocumento(tipoDoc, datos);
 if (problema) { $('msg-doc').textContent = problema; return; }
+const referencia = tipoDoc === 'soat' ? TARIFAS.soat(moto.cilindraje) : tipoDoc === 'tecnomecanica' ? TARIFAS.rtm.min : null;
+if (referencia && datos.valor < referencia / 2 &&
+!confirm(`Escribiste ${pesos(datos.valor)}, pero la tarifa ronda ${pesos(referencia)}. ¿Es correcto?`)) return;
 if (tipoDoc === 'impuesto') {
 datos.semaforizacion ??= 0;
 datos.descuento ??= 0;
@@ -881,10 +885,23 @@ const fila = crear('div', 'tanqueo');
 fila.append(info, valores);
 return fila;
 };
-$('lista-mant').replaceChildren(...(mants.length ? mants.map(tarjeta)
-: [crear('p', 'vacio', 'Sin mantenimientos todavía. Toca «+ Registrar» cuando cambies algo.')]));
+const buscado = sinTildes($('mant-buscar').value.trim());
+const visibles = buscado ? mants.filter(m => coincide(m, buscado)) : mants;
+$('mant-resultado').textContent = buscado
+? `${visibles.length} de ${mants.length}` + (visibles.length ? ' · ' + pesos(visibles.reduce((s, m) => s + Number(m.costo), 0)) : '')
+: '';
+$('lista-mant').replaceChildren(...(visibles.length ? visibles.map(tarjeta)
+: [crear('p', 'vacio', buscado ? `Nada coincide con «${$('mant-buscar').value.trim()}».`
+: 'Sin mantenimientos todavía. Toca «+ Registrar» cuando cambies algo.')]));
 pintarGastos();
 }
+const sinTildes = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function coincide(m, buscado) {
+const texto = sinTildes([m.tipo, m.posicion, m.marca, m.referencia, m.taller, m.nota, m.observaciones]
+.filter(Boolean).join(' '));
+return buscado.split(/\s+/).every(palabra => texto.includes(palabra));
+}
+$('mant-buscar').addEventListener('input', pintarMantenimientos);
 async function borrarMantenimiento(m) {
 if (!confirm(`¿Borrar «${m.tipo}» del ${fechaLarga(m.fecha)}? No se puede deshacer.`)) return;
 const { error } = await db.from('mantenimientos').delete().eq('id', m.id);
