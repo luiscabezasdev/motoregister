@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://subtqqrbmtvlvnebsyav.supabase.co wss://subtqqrbmtvlvnebsyav.supabase.co; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#d92b1c">
+<title>Motoregister</title>
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="cabecera">
+<div class="barra">
+<div class="marca">
+<img src="img/logo.svg" alt="" class="logo" width="36" height="36">
+<h1>Motoregister</h1>
+</div>
+<p class="lema">Controla los gastos de tu moto y proyéctate a la de tus sueños.</p>
+<div class="usuario">
+<small id="saludo"></small>
+<button id="btn-salir" type="button" class="btn-salir oculto">Salir</button>
+</div>
+</div>
+<div id="tablero" class="tablero oculto">
+<div class="odometro">
+<div class="odometro-cabeza">
+<span class="rotulo">Kilometraje actual</span>
+<span class="pildora">
+<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+<span id="km-hace"></span>
+</span>
+</div>
+<div class="digitos" id="digitos"></div>
+<div class="chips" id="moto-chips"></div>
+<p class="km-mes" id="km-mes"></p>
+<button type="button" id="btn-km" class="btn-amarillo">
+<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/></svg>
+Actualizar kilometraje
+</button>
+</div>
+<div class="indicadores">
+<article class="indicador">
+<div class="indicador-cabeza"><span>Cambio de aceite</span><span class="etiqueta">Próximamente</span></div>
+<b class="indicador-valor">Sin datos</b>
+<p class="indicador-pie">Llega con el módulo de Mantenimiento.</p>
+</article>
+<article class="indicador">
+<div class="indicador-cabeza"><span>SOAT</span><span class="etiqueta">Próximamente</span></div>
+<b class="indicador-valor">Sin fecha</b>
+<p class="indicador-pie">Llega con el módulo de Documentos.</p>
+</article>
+<article class="indicador">
+<div class="indicador-cabeza"><span>Tecnomecánica</span><span class="etiqueta">Próximamente</span></div>
+<b class="indicador-valor">Sin fecha</b>
+<p class="indicador-pie">Llega con el módulo de Documentos.</p>
+</article>
+<article class="indicador" id="ind-rend">
+<div class="indicador-cabeza"><span>Rendimiento promedio</span><span class="etiqueta" id="rend-etiqueta">Pendiente</span></div>
+<b class="indicador-valor" id="g-rend">Sin datos aún</b>
+<p class="indicador-pie" id="rend-pie"></p>
+<button type="button" class="enlace" id="btn-ir-tanqueo">Registrar tanqueada →</button>
+</article>
+</div>
+</div>
+</header>
+<nav id="pestanas" class="pestanas oculto">
+<div class="barra">
+<button type="button" data-vista="tanqueos" class="activa">Tanqueadas</button>
+<button type="button" data-vista="moto">Moto</button>
+</div>
+</nav>
+<main>
+<section id="vista-login" class="tarjeta tarjeta-login">
+<img src="img/logo.svg" alt="" class="logo-grande" width="64" height="64">
+<h2>Entra a Motoregister</h2>
+<p class="sub">Tus tanqueadas y las de tu moto, en un solo lugar.</p>
+<form id="form-login">
+<label for="correo">Correo</label>
+<input id="correo" type="email" required autocomplete="email">
+<label for="clave">Contraseña</label>
+<input id="clave" type="password" required autocomplete="current-password">
+<button type="submit" class="btn-amarillo ancho">Entrar</button>
+<p id="msg-login" class="mensaje"></p>
+</form>
+</section>
+<section id="vista-moto" class="oculto">
+<form id="form-moto" class="tarjeta tarjeta-moto">
+<h2 id="titulo-moto">Registra tu moto</h2>
+<p class="sub">Estos datos aparecen en el tablero de arriba.</p>
+<div class="fila">
+<div><label>Marca<input name="marca" required maxlength="40"></label></div>
+<div><label>Modelo<input name="modelo" placeholder="Pulsar NS200 FI 2024" maxlength="60"></label></div>
+</div>
+<div class="fila">
+<div><label>Cilindraje (cc)<input name="cilindraje" type="number" min="50" inputmode="numeric"></label></div>
+<div><label>Estado<select name="estado"><option>Nueva</option><option>Usada</option></select></label></div>
+</div>
+<div class="fila">
+<div><label>Placa<input name="placa" maxlength="7"></label></div>
+<div><label>Kilometraje al registrarla<input name="km_inicial" type="number" min="0" inputmode="numeric"></label></div>
+</div>
+<label>Fecha de compra<input name="fecha_compra" type="date"></label>
+<div id="campo-companero">
+<label>Correo de quien comparte la moto contigo (opcional)
+<input name="correo_companero" type="email" placeholder="Debe tener ya su usuario creado"></label>
+</div>
+<button type="submit" class="btn-amarillo ancho">Guardar moto</button>
+<p id="msg-moto" class="mensaje"></p>
+</form>
+</section>
+<section id="vista-tanqueos" class="oculto">
+<div class="kpis">
+<div class="kpi"><small>Gasto en gasolina</small><b id="k-gasto">–</b><span id="p-gasto"></span></div>
+<div class="kpi"><small>Km/galón promedio</small><b id="k-rend">–</b><span id="p-rend"></span></div>
+<div class="kpi"><small>Costo por km</small><b id="k-km">–</b><span id="p-km"></span></div>
+<div class="kpi"><small>Último rendimiento</small><b id="k-ult">–</b><span id="p-ult"></span></div>
+</div>
+<datalist id="estaciones"></datalist>
+<div class="tarjeta">
+<div class="tarjeta-cabeza">
+<h2>Historial</h2>
+<span class="contador" id="contador-tanqueos"></span>
+</div>
+<p class="caja-info">
+El rendimiento se calcula entre dos tanqueadas con <b>tanque lleno</b>: km recorridos ÷ galones
+echados desde la anterior. Si una no fue a tanque lleno, sus galones se suman a la siguiente.</p>
+<div id="lista" class="lista"></div>
+</div>
+</section>
+</main>
+<dialog id="popup-km" class="popup" aria-labelledby="popup-km-titulo">
+<form id="form-km" novalidate>
+<div class="popup-cabeza">
+<div>
+<h2 id="popup-km-titulo">¿Cuánto marca tu moto hoy?</h2>
+<p class="popup-sub" id="km-ultimo"></p>
+</div>
+<button type="button" class="popup-cerrar" data-cerrar aria-label="Cerrar">×</button>
+</div>
+<div class="km-etiqueta">
+<label for="km-nuevo">Kilometraje actual del tablero</label>
+<span id="km-delta"></span>
+</div>
+<div class="km-caja">
+<button type="button" class="km-paso" id="km-menos" aria-label="Restar 1 km">−</button>
+<input id="km-nuevo" name="kilometraje" type="number" min="1" inputmode="numeric" required>
+<span class="km-unidad">km</span>
+<button type="button" class="km-paso" id="km-mas" aria-label="Sumar 1 km">+</button>
+</div>
+<p class="popup-ayuda">Escribe el número exacto de tu tablero o ajústalo con + / −.</p>
+<div id="km-campo-fecha">
+<label for="km-fecha">¿Qué día viste ese kilometraje?</label>
+<input id="km-fecha" name="fecha" type="date">
+</div>
+<p class="popup-pregunta">¿Hiciste algo hoy con la moto? (opcional)</p>
+<label class="opcion">
+<input type="checkbox" id="km-tanquee">
+<span><b>Tanqueé hoy</b><small>Te pediremos galones y valor para calcular tu rendimiento</small></span>
+</label>
+<div id="km-campos-tanqueo" class="oculto">
+<div class="fila">
+<div><label>Gasolina<select name="tipo_gasolina"><option>Corriente</option><option>Extra</option></select></label></div>
+<div><label>Estación (opcional)<input name="estacion" list="estaciones" maxlength="40"></label></div>
+</div>
+<div class="fila">
+<div><label>Precio del galón ($)<input name="precio_galon" type="number" min="1000" inputmode="numeric"></label></div>
+<div><label>Total tanqueado ($)<input name="precio_total" type="number" min="1" inputmode="numeric"></label></div>
+</div>
+<p class="galones"><span>Galones calculados</span><b><span id="km-galones">—</span> gal</b></p>
+<label class="opcion"><input name="tanque_lleno" type="checkbox" checked>
+<span><b>Tanque lleno</b><small>Necesario para calcular km/galón</small></span></label>
+<label class="opcion"><input name="aditivo" type="checkbox">
+<span><b>Le apliqué aditivo</b><small>Marca este registro en el historial</small></span></label>
+<div class="fila oculto" id="km-campos-aditivo">
+<div><label>Aditivo (marca)<input name="aditivo_marca" maxlength="40"></label></div>
+<div><label>Valor del aditivo ($)<input name="aditivo_valor" type="number" min="0" inputmode="numeric"></label></div>
+</div>
+</div>
+<p id="msg-km" class="mensaje error"></p>
+<div class="popup-acciones">
+<button type="button" class="btn-gris" data-cerrar>Ahora no</button>
+<button type="submit" class="btn-amarillo" id="km-guardar">Guardar kilometraje</button>
+</div>
+</form>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
+integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
+crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
