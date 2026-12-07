@@ -211,6 +211,9 @@ appearance:textfield; -moz-appearance:textfield; }
 .km-paso { width:40px; height:40px; flex:none; background:var(--panel-2); color:var(--texto); font-size:1.3rem; }
 .popup-pregunta { margin:20px 0 0; font-size:.85rem; color:#cfd2d8; }
 .popup-acciones { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+.movimiento > div:first-child, .tanqueo > div:first-child, .tarjeta-cabeza > div { flex:1; min-width:0; }
+.movimiento > b, .movimiento-valor, .recordatorio-total, .tarjeta-cabeza > button { flex:none; }
+.meta, .sub, .tanqueo-titulo, .caja-info { overflow-wrap:break-word; }
 @media (max-width:900px) {
 .tablero { grid-template-columns:minmax(0,1fr); }
 .kpis { grid-template-columns:repeat(2, minmax(0,1fr)); }
@@ -225,4 +228,16 @@ appearance:textfield; -moz-appearance:textfield; }
 .pestanas { padding:0 4px; }
 .pestanas .barra { flex-wrap:nowrap; gap:0 4px; overflow-x:auto; scrollbar-width:none; }
 .pestanas button { padding:14px 10px; font-size:.85rem; white-space:nowrap; flex:none; }
+main { padding:16px 12px 32px; }
+.tarjeta-cabeza { flex-wrap:wrap; }
+#btn-km { flex:1 1 100%; }
+.btn-icono { flex:1; justify-content:center; }
+.kpi { padding:12px 14px; }
+.kpi b { font-size:1.2rem; }
+.indicador-valor { font-size:1.2rem; }
+.ahorro-valor, .recordatorio-total { font-size:1.15rem; }
+.tanqueo { flex-direction:column; gap:10px; }
+.tanqueo-valores { flex-direction:row; flex-wrap:wrap; align-items:baseline; gap:4px 14px; text-align:left;
+padding-top:10px; border-top:1px solid var(--borde); }
+.tanqueo-valores .btn-borrar { margin:0 0 0 auto; }
 }
