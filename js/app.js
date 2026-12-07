@@ -79,7 +79,7 @@ if ($('popup-doc').open) $('popup-doc').close();
 for (const f of ['form-soat', 'form-tecnomecanica', 'form-impuesto']) $(f).reset();
 if ($('popup-km').open) $('popup-km').close();
 for (const f of ['form-km', 'form-moto', 'form-login']) $(f).reset();
-for (const id of ['lista', 'estaciones', 'digitos', 'moto-chips', 'km-mes', 'km-hace', 'rend-pie',
+for (const id of ['lista', 'estaciones', 'digitos', 'moto-nombre', 'moto-cc', 'moto-placa', 'km-mes', 'km-hace', 'rend-pie',
 'contador-tanqueos', 'p-gasto', 'p-rend', 'p-km', 'p-ult',
 'msg-moto', 'msg-login', 'saludo', 'ahorro-tarjetas', 'ahorro-total',
 'lista-soat', 'lista-tecnomecanica', 'lista-impuesto',
@@ -241,13 +241,16 @@ const meses = mesesEntre(primero.fecha, ultimo.fecha);
 return meses >= 1 && ultimo.km > primero.km ? (ultimo.km - primero.km) / meses : null;
 }
 function pintarTablero() {
-const casillas = String(Math.round(kmActual())).padStart(6, '0').split('').map(d => crear('span', '', d));
-$('digitos').replaceChildren(...casillas, crear('span', 'unidad', 'km'));
-const nombre = [moto.marca, moto.modelo].filter(Boolean).join(' ')
-+ (moto.cilindraje ? ` · ${moto.cilindraje} cc` : '');
-const chips = [crear('span', 'chip', nombre)];
-if (moto.placa) chips.push(crear('span', 'chip placa', moto.placa));
-$('moto-chips').replaceChildren(...chips);
+const texto = String(Math.round(kmActual())).padStart(6, '0');
+const primero = texto.search(/[1-9]/);
+const casillas = texto.split('').map((d, i) =>
+crear('span', 'digito' + (primero === -1 || i < primero ? ' cero' : ''), d));
+$('digitos').replaceChildren(...casillas);
+$('digitos').setAttribute('aria-label', km(kmActual()) + ' kilómetros');
+$('moto-nombre').textContent = [moto.marca?.toUpperCase(), moto.modelo].filter(Boolean).join(' ');
+$('moto-cc').textContent = moto.cilindraje ? moto.cilindraje + ' cc' : '';
+$('moto-placa').textContent = moto.placa ?? '';
+$('moto-placa').classList.toggle('oculto', !moto.placa);
 const kmMes = kmPorMes();
 $('km-mes').textContent = kmMes ? `~${km(kmMes)} km/mes según tus registros` : '';
 const ultima = [...tanqueos, ...lecturas].map(x => x.fecha).sort().at(-1);

@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=39fbbcbf">
+<link rel="stylesheet" href="css/estilos.css?v=bafee3a3">
 </head>
 <body>
 <header class="cabecera">
@@ -29,15 +29,27 @@
 </div>
 <div id="tablero" class="tablero oculto">
 <div class="odometro">
+<div class="odo-panel">
 <div class="odometro-cabeza">
 <span class="rotulo">Kilometraje actual</span>
 <span class="pildora">
-<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
 <span id="km-hace"></span>
 </span>
 </div>
-<div class="digitos" id="digitos"></div>
-<div class="chips" id="moto-chips"></div>
+<div class="odo-lectura">
+<div class="digitos" id="digitos" role="img"></div>
+<span class="odo-unidad">km</span>
+</div>
+<div class="odo-moto">
+<span class="moto-chip">
+<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="16" r="3.2"/><circle cx="19" cy="16" r="3.2"/><path d="M5 16l4.5-5.5h4.5l2.5 3.5H19"/><path d="M13.5 10.5L12 7h-2.5M9 16h5l2.5-2"/></svg>
+<b id="moto-nombre"></b>
+<span class="moto-cc" id="moto-cc"></span>
+</span>
+<span class="placa" id="moto-placa"></span>
+</div>
+</div>
 <p class="km-mes" id="km-mes"></p>
 <div class="acciones-km">
 <button type="button" id="btn-km" class="btn-amarillo">
@@ -523,6 +535,6 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=a96b8f20"></script>
+<script src="js/app.js?v=3d05e5a4"></script>
 </body>
 </html>
