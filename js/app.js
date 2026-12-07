@@ -657,8 +657,10 @@ r.kilometraje ? km(r.kilometraje) + ' km' : ''].filter(Boolean).join(' · ')];
 } else {
 titulo = 'Año gravable ' + r.anio;
 etiqueta = ['Pagado', 'ok'];
-lineas = [`Pagado el ${fechaLarga(r.fecha)} · ${r.canal}`,
+lineas = [`Pagado el ${fechaLarga(r.fecha)} · ${r.canal} · matrícula ${r.matricula === 'Bogotá' ? 'en Bogotá' : 'fuera de Bogotá'}`,
 [r.avaluo ? 'avalúo ' + pesos(r.avaluo) : '', r.tarifa ? String(r.tarifa).replace('.', ',') + ' %' : '',
+Number(r.semaforizacion) ? 'semaforización ' + pesos(r.semaforizacion) : '',
+Number(r.costos_admin) ? 'costos administrativos ' + pesos(r.costos_admin) : '',
 Number(r.descuento) ? 'descuento ' + pesos(r.descuento) : ''].filter(Boolean).join(' · ')];
 }
 const cab = crear('div', 'tanqueo-titulo', titulo);
@@ -713,8 +715,11 @@ if (ultimo) f.cda.value = ultimo.cda;
 f.anio.value = hoy().slice(0, 4);
 f.fecha.value = hoy();
 f.tarifa.value = ultimo?.tarifa ?? TARIFAS.impTarifa;
+f.matricula.value = ultimo?.matricula ?? 'Bogotá';
 f.semaforizacion.value = TARIFAS.semaforizacion;
+f.costos_admin.value = Number(ultimo?.costos_admin) || '';
 if (ultimo) { f.avaluo.value = ultimo.avaluo ?? ''; f.canal.value = ultimo.canal; }
+alternarMatricula();
 }
 popupDoc.showModal();
 }
@@ -729,12 +734,21 @@ if (desdeAvaluo && Number(fi.avaluo.value) && Number(fi.tarifa.value)) {
 fi.impuesto.value = Math.round(Number(fi.avaluo.value) * Number(fi.tarifa.value) / 100);
 }
 if (fi.impuesto.value) {
-fi.valor.value = Number(fi.impuesto.value) + Number(fi.semaforizacion.value || 0) - Number(fi.descuento.value || 0);
+fi.valor.value = Number(fi.impuesto.value) + Number(fi.semaforizacion.value || 0)
++ Number(fi.costos_admin.value || 0) - Number(fi.descuento.value || 0);
 }
 }
-for (const n of ['avaluo', 'tarifa', 'impuesto', 'semaforizacion', 'descuento']) {
+for (const n of ['avaluo', 'tarifa', 'impuesto', 'semaforizacion', 'costos_admin', 'descuento']) {
 fi[n].addEventListener('input', () => calcularImpuesto(n === 'avaluo' || n === 'tarifa'));
 }
+function alternarMatricula() {
+const bogota = fi.matricula.value === 'Bogotá';
+$('imp-campo-semaforizacion').classList.toggle('oculto', !bogota);
+if (!bogota) fi.semaforizacion.value = 0;
+else if (!Number(fi.semaforizacion.value)) fi.semaforizacion.value = TARIFAS.semaforizacion;
+calcularImpuesto(false);
+}
+fi.matricula.addEventListener('change', alternarMatricula);
 function leerFormulario(f) {
 const datos = {};
 for (const campo of f.querySelectorAll('input, select')) {
@@ -760,7 +774,8 @@ if (!d.fecha) return 'Escribe la fecha de pago.';
 if (d.fecha > hoy()) return 'La fecha de pago no puede ser futura.';
 if (!montoOk(d.impuesto)) return 'Escribe el valor del impuesto.';
 if (d.tarifa != null && (d.tarifa < 0 || d.tarifa > 10)) return 'La tarifa debe estar entre 0 y 10 %.';
-for (const c of ['avaluo', 'semaforizacion', 'descuento']) if (d[c] != null && !montoOk(d[c])) return 'Los valores no pueden ser negativos.';
+for (const c of ['avaluo', 'semaforizacion', 'costos_admin', 'descuento']) if (d[c] != null && !montoOk(d[c])) return 'Los valores no pueden ser negativos.';
+if (d.matricula !== 'Bogotá' && d.semaforizacion) return 'Fuera de Bogotá no se paga semaforización.';
 }
 if (!montoOk(d.valor)) return 'Escribe el valor pagado.';
 return null;
@@ -775,6 +790,7 @@ if (referencia && datos.valor < referencia / 2 &&
 if (tipoDoc === 'impuesto') {
 datos.semaforizacion ??= 0;
 datos.descuento ??= 0;
+datos.costos_admin ??= 0;
 }
 $('doc-guardar').disabled = true;
 const { error } = await db.from(TABLA_DOC[tipoDoc]).insert({ moto_id: moto.id, ...datos });

@@ -345,12 +345,16 @@ Es un recordatorio aparte: lo que ahorras no cuenta como gasto; el gasto es el p
 <div><label>N.º de factura (opcional)<input name="referencia" maxlength="40"></label></div>
 </div>
 <div class="fila">
+<div><label>Matriculada en<select name="matricula"><option>Bogotá</option><option>Fuera de Bogotá</option></select></label></div>
+<div><label>Costos administrativos ($)<input name="costos_admin" type="number" min="0" inputmode="numeric"></label></div>
+</div>
+<div class="fila">
 <div><label>Avalúo comercial ($)<input name="avaluo" type="number" min="0" inputmode="numeric"></label></div>
 <div><label>Tarifa (%)<input name="tarifa" type="number" min="0" max="10" step="0.01" inputmode="decimal"></label></div>
 </div>
 <div class="fila">
 <div><label>Impuesto ($)<input name="impuesto" type="number" min="0" inputmode="numeric" required></label></div>
-<div><label>Semaforización ($)<input name="semaforizacion" type="number" min="0" inputmode="numeric"></label></div>
+<div id="imp-campo-semaforizacion"><label>Semaforización ($)<input name="semaforizacion" type="number" min="0" inputmode="numeric"></label></div>
 </div>
 <div class="fila">
 <div><label>Descuento pronto pago ($)<input name="descuento" type="number" min="0" inputmode="numeric"></label></div>
@@ -508,6 +512,6 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=cfa50fec"></script>
+<script src="js/app.js?v=c2e046f9"></script>
 </body>
 </html>
