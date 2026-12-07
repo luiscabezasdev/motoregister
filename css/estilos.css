@@ -167,6 +167,9 @@ textarea { resize:vertical; min-height:72px; }
 .periodos button { padding:8px 14px; border-radius:999px; background:var(--panel-2); color:var(--suave);
 border:1px solid var(--borde); font-size:.85rem; font-weight:600; }
 .periodos button.activo { background:var(--amarillo); border-color:var(--amarillo); color:#16181d; }
+.resumen-periodo { margin:12px 0; color:var(--suave); font-size:.85rem; overflow-wrap:break-word; }
+.resumen-periodo b { color:var(--texto); font-family:var(--mono); }
+.resumen-periodo:empty { display:none; }
 .recordatorio { margin-bottom:20px; border-style:dashed; border-color:rgba(255,207,46,.45); }
 .recordatorio-total { color:var(--amarillo); font:800 1.3rem var(--mono); white-space:nowrap; }
 .recordatorio .cat-barra i { background:var(--verde); }

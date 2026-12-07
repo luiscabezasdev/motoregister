@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=44b0f143">
+<link rel="stylesheet" href="css/estilos.css?v=39fbbcbf">
 </head>
 <body>
 <header class="cabecera">
@@ -172,6 +172,17 @@ Aire
 <p class="caja-info">
 El rendimiento se calcula entre dos tanqueadas con <b>tanque lleno</b>: km recorridos ÷ galones
 echados desde la anterior. Si una no fue a tanque lleno, sus galones se suman a la siguiente.</p>
+<div class="periodos" role="group" aria-label="Periodo del historial">
+<button type="button" data-periodo-tq="todo" class="activo">Todo</button>
+<button type="button" data-periodo-tq="mes">Último mes</button>
+<button type="button" data-periodo-tq="anio">Último año</button>
+<button type="button" data-periodo-tq="rango">Elegir fechas</button>
+</div>
+<div class="fila oculto" id="tq-fechas">
+<div><label>Desde<input type="date" id="tq-desde"></label></div>
+<div><label>Hasta<input type="date" id="tq-hasta"></label></div>
+</div>
+<p class="resumen-periodo" id="tq-resumen"></p>
 <div id="lista" class="lista"></div>
 </div>
 </section>
@@ -512,6 +523,6 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=c2e046f9"></script>
+<script src="js/app.js?v=a96b8f20"></script>
 </body>
 </html>

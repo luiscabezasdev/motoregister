@@ -86,13 +86,15 @@ for (const id of ['lista', 'estaciones', 'digitos', 'moto-chips', 'km-mes', 'km-
 'lista-mant', 'duraciones', 'talleres', 'm-anio-pie', 'm-aceite-pie', 'm-lav-pie', 'msg-aceite',
 'gt-rango', 'gt-total-pie', 'gt-mes-pie', 'gt-km-pie', 'gt-costo-km-pie',
 'gt-categorias', 'gt-lista', 'gt-contador', 'gt-ahorro', 'gt-ahorro-total', 'mant-resultado',
-'og-lista', 'og-mensualidad', 'og-lugares']) {
+'og-lista', 'og-mensualidad', 'og-lugares', 'tq-resumen']) {
 $(id).replaceChildren();
 }
 for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
 'gt-total', 'gt-mes', 'gt-km', 'gt-costo-km']) $(k).textContent = '–';
 elegirPeriodo('mes', false);
 $('gt-desde').value = $('gt-hasta').value = '';
+elegirPeriodoTq('todo', false);
+$('tq-desde').value = $('tq-hasta').value = '';
 $('g-rend').textContent = 'Sin datos aún';
 $('tablero').classList.add('oculto');
 $('btn-salir').classList.add('oculto');
@@ -271,14 +273,40 @@ $('btn-km').click();
 $('km-tanquee').checked = true;
 alternarTanqueo();
 });
+let periodoTq = 'todo';
+function resumenTanqueos(visibles) {
+const gasto = visibles.reduce((s, t) => s + Number(t.precio_total) + Number(t.aditivo_valor), 0);
+const galones = visibles.reduce((s, t) => s + Number(t.galones), 0);
+const tramos = visibles.filter(t => t.rendimiento);
+const kmTramos = tramos.reduce((s, t) => s + t.kmTramo, 0), galTramos = tramos.reduce((s, t) => s + t.galTramo, 0);
+const partes = [crear('b', '', plural(visibles.length, 'tanqueada')), ' · ', crear('b', '', pesos(gasto)),
+' · ', crear('b', '', galones.toFixed(2).replace('.', ',') + ' gal')];
+if (galTramos) partes.push(' · rendimiento ', crear('b', '', (kmTramos / galTramos).toFixed(1).replace('.', ',') + ' km/gal'));
+return partes;
+}
 function pintarLista() {
 const lista = $('lista');
-$('contador-tanqueos').textContent = plural(tanqueos.length, 'registro');
 if (!tanqueos.length) {
+$('contador-tanqueos').textContent = plural(0, 'registro');
+$('tq-resumen').replaceChildren();
 lista.replaceChildren(crear('p', 'vacio', 'Aún no hay tanqueadas. Regístralas con «Actualizar kilometraje» marcando «Tanqueé hoy».'));
 return;
 }
-const tarjetas = [...tanqueos].reverse().map(t => {
+const { desde, hasta } = rangoPeriodo(periodoTq, $('tq-desde'), $('tq-hasta'));
+if (desde && desde > hasta) {
+$('tq-resumen').textContent = 'La fecha «desde» debe ser anterior a «hasta».';
+return;
+}
+const visibles = tanqueos.filter(t => (!desde || t.fecha >= desde) && t.fecha <= hasta);
+$('contador-tanqueos').textContent = periodoTq === 'todo'
+? plural(tanqueos.length, 'registro') : `${visibles.length} de ${tanqueos.length}`;
+$('tq-resumen').replaceChildren(...(visibles.length
+? [...(desde ? [`Del ${fechaLarga(desde)} al ${fechaLarga(hasta)}: `] : []), ...resumenTanqueos(visibles)] : []));
+if (!visibles.length) {
+lista.replaceChildren(crear('p', 'vacio', 'No hay tanqueadas en este periodo.'));
+return;
+}
+const tarjetas = [...visibles].reverse().map(t => {
 const titulo = crear('div', 'tanqueo-titulo', fechaLarga(t.fecha));
 titulo.append(crear('span', 'etiqueta' + (t.tanque_lleno ? ' ok' : ''), t.tanque_lleno ? 'Tanque lleno' : 'Parcial'));
 const detalle = crear('div', 'meta',
@@ -1082,13 +1110,14 @@ pintarTablero();
 });
 let periodo = 'mes';
 const diaSiguiente = (s) => { const d = fechaLocal(s); d.setDate(d.getDate() + 1); return d.toLocaleDateString('en-CA'); };
-function rangoGastos() {
+function rangoPeriodo(p, campoDesde, campoHasta) {
 const h = hoy();
-if (periodo === 'mes') return { desde: diaSiguiente(masMeses(h, -1)), hasta: h };
-if (periodo === 'anio') return { desde: diaSiguiente(masMeses(h, -12)), hasta: h };
-if (periodo === 'todo') return { desde: null, hasta: h };
-return { desde: $('gt-desde').value || null, hasta: $('gt-hasta').value || h };
+if (p === 'mes') return { desde: diaSiguiente(masMeses(h, -1)), hasta: h };
+if (p === 'anio') return { desde: diaSiguiente(masMeses(h, -12)), hasta: h };
+if (p === 'todo') return { desde: null, hasta: h };
+return { desde: campoDesde.value || null, hasta: campoHasta.value || h };
 }
+const rangoGastos = () => rangoPeriodo(periodo, $('gt-desde'), $('gt-hasta'));
 function movimientos() {
 const lista = [];
 for (const t of tanqueos) {
@@ -1283,3 +1312,18 @@ if (error) { msg.textContent = 'No se guardó: ' + errorAmable(error); return; }
 popupOtro.close();
 await cargarOtros();
 });
+function elegirPeriodoTq(nuevo, repintar = true) {
+if (nuevo === 'rango' && !$('tq-desde').value) {
+const r = rangoPeriodo(periodoTq, $('tq-desde'), $('tq-hasta'));
+$('tq-desde').value = r.desde ?? (tanqueos[0]?.fecha ?? '');
+$('tq-hasta').value = r.hasta;
+}
+periodoTq = nuevo;
+document.querySelectorAll('[data-periodo-tq]').forEach(b => b.classList.toggle('activo', b.dataset.periodoTq === nuevo));
+$('tq-fechas').classList.toggle('oculto', nuevo !== 'rango');
+if (repintar) pintarLista();
+}
+document.querySelectorAll('[data-periodo-tq]').forEach(b => b.addEventListener('click', () => elegirPeriodoTq(b.dataset.periodoTq)));
+$('tq-desde').addEventListener('change', pintarLista);
+$('tq-hasta').addEventListener('change', pintarLista);
+$('tq-hasta').max = $('tq-desde').max = hoy();
