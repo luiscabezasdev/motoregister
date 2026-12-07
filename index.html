@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=4c59b775">
+<link rel="stylesheet" href="css/estilos.css?v=1482a9ae">
 </head>
 <body>
 <header class="cabecera">
@@ -223,6 +223,20 @@ aria-label="Buscar en el historial de mantenimiento" maxlength="60" autocomplete
 </div>
 <div id="gt-ahorro" class="categorias"></div>
 </div>
+<div class="tarjeta otros">
+<div class="tarjeta-cabeza">
+<div>
+<h2>Parqueadero y aire</h2>
+<p class="sub" id="og-mensualidad"></p>
+</div>
+</div>
+<div class="botones-otros">
+<button type="button" class="btn-amarillo btn-chico" data-otro="Parqueadero mensual">+ Mensualidad</button>
+<button type="button" class="btn-amarillo btn-chico" data-otro="Parqueadero ocasional">+ Parqueadero al salir</button>
+<button type="button" class="btn-amarillo btn-chico" data-otro="Aire">+ Aire</button>
+</div>
+<div id="og-lista" class="movimientos"></div>
+</div>
 <div class="gastos">
 <div class="tarjeta">
 <h2>Por categoría</h2>
@@ -384,6 +398,28 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 </form>
 </dialog>
 <datalist id="talleres"></datalist>
+<dialog id="popup-otro" class="popup" aria-labelledby="popup-otro-titulo">
+<form id="form-otro" novalidate>
+<div class="popup-cabeza">
+<h2 id="popup-otro-titulo">Registrar gasto</h2>
+<button type="button" class="popup-cerrar" data-cerrar-otro aria-label="Cerrar">×</button>
+</div>
+<div class="fila">
+<div><label>Valor ($)<input name="valor" type="number" min="0" inputmode="numeric" required></label></div>
+<div><label>Fecha de pago<input name="fecha" type="date" required></label></div>
+</div>
+<label>Lugar (opcional)<input name="lugar" list="og-lugares" maxlength="80" placeholder="Casa, trabajo, centro comercial…"></label>
+<label id="og-campo-hasta" class="oculto">Cubre hasta<input name="hasta" type="date"></label>
+<label>Nota (opcional)<input name="nota" maxlength="120"></label>
+<p class="popup-ayuda" id="og-ayuda"></p>
+<p id="msg-otro" class="mensaje error"></p>
+<div class="popup-acciones">
+<button type="button" class="btn-gris" data-cerrar-otro>Cancelar</button>
+<button type="submit" class="btn-amarillo" id="otro-guardar">Guardar</button>
+</div>
+</form>
+</dialog>
+<datalist id="og-lugares"></datalist>
 <datalist id="aseguradoras">
 <option>SURA</option><option>Seguros Bolívar</option><option>Seguros del Estado</option><option>La Previsora</option>
 <option>AXA Colpatria</option><option>Mundial de Seguros</option><option>Allianz</option><option>HDI Seguros</option><option>Solidaria</option>
@@ -462,6 +498,6 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=36d88a38"></script>
+<script src="js/app.js?v=cfa50fec"></script>
 </body>
 </html>

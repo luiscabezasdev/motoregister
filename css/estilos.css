@@ -163,6 +163,12 @@ border:1px solid var(--borde); font-size:.85rem; font-weight:600; }
 .recordatorio { margin-bottom:20px; border-style:dashed; border-color:rgba(255,207,46,.45); }
 .recordatorio-total { color:var(--amarillo); font:800 1.3rem var(--mono); white-space:nowrap; }
 .recordatorio .cat-barra i { background:var(--verde); }
+.otros { margin-bottom:20px; }
+.botones-otros { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 14px; }
+.sub.aviso { color:var(--amarillo); }
+.sub.vencido { color:var(--error); }
+.movimiento .btn-borrar { margin:4px 0 0; }
+.movimiento-valor { display:flex; flex-direction:column; align-items:flex-end; }
 .gastos { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:16px; align-items:start; }
 .categorias, .movimientos { display:grid; gap:12px; margin-top:12px; }
 .categoria { display:grid; grid-template-columns:1fr auto; gap:4px 12px; font-size:.9rem; }

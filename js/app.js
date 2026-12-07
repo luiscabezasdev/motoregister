@@ -18,6 +18,7 @@ let docs = { soat: [], tecnomecanica: [], impuesto: [] };
 let ahorro = {};
 let mants = [];
 let aceiteCfg = null;
+let otros = [];
 const $ = (id) => document.getElementById(id);
 const pesos = (n) => '$' + Math.round(n).toLocaleString('es-CO');
 const km = (n) => Math.round(n).toLocaleString('es-CO');
@@ -66,6 +67,9 @@ docs = { soat: [], tecnomecanica: [], impuesto: [] };
 ahorro = {};
 mants = [];
 aceiteCfg = null;
+otros = [];
+if ($('popup-otro').open) $('popup-otro').close();
+$('form-otro').reset();
 if ($('popup-mant').open) $('popup-mant').close();
 $('form-mant').reset();
 $('form-aceite').reset();
@@ -81,7 +85,8 @@ for (const id of ['lista', 'estaciones', 'digitos', 'moto-chips', 'km-mes', 'km-
 'lista-soat', 'lista-tecnomecanica', 'lista-impuesto',
 'lista-mant', 'duraciones', 'talleres', 'm-anio-pie', 'm-aceite-pie', 'm-lav-pie', 'msg-aceite',
 'gt-rango', 'gt-total-pie', 'gt-mes-pie', 'gt-km-pie', 'gt-costo-km-pie',
-'gt-categorias', 'gt-lista', 'gt-contador', 'gt-ahorro', 'gt-ahorro-total', 'mant-resultado']) {
+'gt-categorias', 'gt-lista', 'gt-contador', 'gt-ahorro', 'gt-ahorro-total', 'mant-resultado',
+'og-lista', 'og-mensualidad', 'og-lugares']) {
 $(id).replaceChildren();
 }
 for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
@@ -113,7 +118,7 @@ llenarFormMoto();
 $('pestanas').classList.remove('oculto');
 mostrar('tanqueos');
 $('form-aceite').classList.remove('oculto');
-await Promise.all([cargarLecturas(), cargarDocumentos(), cargarMantenimientos(), cargarAceite()]);
+await Promise.all([cargarLecturas(), cargarDocumentos(), cargarMantenimientos(), cargarAceite(), cargarOtros()]);
 cargarTanqueos();
 }
 function llenarFormMoto() {
@@ -1086,9 +1091,11 @@ valor: Number(m.costo) });
 for (const r of docs.soat) lista.push({ fecha: r.desde, categoria: 'SOAT', titulo: 'SOAT', detalle: r.aseguradora, valor: Number(r.valor) });
 for (const r of docs.tecnomecanica) lista.push({ fecha: r.fecha, categoria: 'Tecnomecánica', titulo: 'Tecnomecánica', detalle: r.cda, valor: Number(r.valor) });
 for (const r of docs.impuesto) lista.push({ fecha: r.fecha, categoria: 'Impuesto', titulo: 'Impuesto vehicular', detalle: 'Año gravable ' + r.anio, valor: Number(r.valor) });
+for (const o of otros) lista.push({ fecha: o.fecha, categoria: o.categoria, titulo: o.categoria, detalle: detalleOtro(o), valor: Number(o.valor) });
 return lista;
 }
-const CATEGORIAS = ['Gasolina', 'Mantenimiento', 'Lavadas', 'SOAT', 'Tecnomecánica', 'Impuesto'];
+const CATEGORIAS = ['Gasolina', 'Mantenimiento', 'Lavadas', 'SOAT', 'Tecnomecánica', 'Impuesto',
+'Parqueadero mensual', 'Parqueadero ocasional', 'Aire'];
 function kmEnPeriodo(desde, hasta) {
 const regs = registrosKm().filter(r => r.fecha <= hasta);
 if (!regs.length) return null;
@@ -1162,3 +1169,101 @@ document.querySelectorAll('[data-periodo]').forEach(b => b.addEventListener('cli
 $('gt-desde').addEventListener('change', pintarGastos);
 $('gt-hasta').addEventListener('change', pintarGastos);
 $('gt-hasta').max = $('gt-desde').max = hoy();
+async function cargarOtros() {
+const { data, error } = await db
+.from('otros_gastos')
+.select('*, perfiles(nombre)')
+.eq('moto_id', moto.id)
+.order('fecha', { ascending: false })
+.order('creado_en', { ascending: false });
+if (error) errorAmable(error);
+otros = data ?? [];
+pintarOtros();
+}
+const detalleOtro = (o) => [o.lugar, o.hasta ? 'cubre hasta ' + fechaLarga(o.hasta) : '', o.nota].filter(Boolean).join(' · ');
+const MAX_OTROS = 8;
+function pintarOtros() {
+const mensual = otros.filter(o => o.categoria === 'Parqueadero mensual' && o.hasta)
+.sort((a, b) => b.hasta.localeCompare(a.hasta))[0];
+const estado = $('og-mensualidad');
+if (!mensual) {
+estado.className = 'sub';
+estado.textContent = 'Sin mensualidad registrada.';
+} else {
+const d = diasHasta(mensual.hasta), donde = mensual.lugar ? ` (${mensual.lugar})` : '';
+estado.className = 'sub' + (d < 0 ? ' vencido' : d <= 5 ? ' aviso' : '');
+estado.textContent = d < 0 ? `La mensualidad${donde} venció el ${fechaLarga(mensual.hasta)}.`
+: d <= 5 ? `La mensualidad${donde} vence en ${plural(d, 'día')} (${fechaLarga(mensual.hasta)}).`
+: `Mensualidad${donde} al día hasta el ${fechaLarga(mensual.hasta)}.`;
+}
+const filas = otros.slice(0, MAX_OTROS).map(o => {
+const fila = crear('div', 'movimiento');
+const info = crear('div');
+info.append(crear('div', '', o.categoria),
+crear('div', 'meta', [fechaLarga(o.fecha), detalleOtro(o), 'registró ' + (o.perfiles?.nombre ?? '?')].filter(Boolean).join(' · ')));
+const valores = crear('div', 'movimiento-valor');
+const btn = crear('button', 'btn-borrar', 'Borrar');
+btn.type = 'button';
+btn.addEventListener('click', () => borrarOtro(o));
+valores.append(crear('b', '', Number(o.valor) ? pesos(o.valor) : 'Gratis'), btn);
+fila.append(info, valores);
+return fila;
+});
+if (otros.length > MAX_OTROS) filas.push(crear('p', 'meta', `Ves los ${MAX_OTROS} más recientes; todos aparecen en Movimientos.`));
+$('og-lista').replaceChildren(...(filas.length ? filas
+: [crear('p', 'vacio', 'Sin registros. Usa los botones de arriba cuando pagues parqueadero o le eches aire.')]));
+const lugares = [...new Set(otros.map(o => o.lugar).filter(Boolean))];
+$('og-lugares').replaceChildren(...lugares.map(l => { const op = document.createElement('option'); op.value = l; return op; }));
+pintarGastos();
+}
+async function borrarOtro(o) {
+if (!confirm(`¿Borrar «${o.categoria}» del ${fechaLarga(o.fecha)}? No se puede deshacer.`)) return;
+const { error } = await db.from('otros_gastos').delete().eq('id', o.id);
+if (error) alert('No se borró: ' + errorAmable(error));
+await cargarOtros();
+}
+const popupOtro = $('popup-otro');
+const fotro = $('form-otro');
+let categoriaOtro = null;
+const AYUDA_OTRO = {
+'Parqueadero mensual': 'La mensualidad cuenta completa en Gastos el día que la pagas.',
+'Parqueadero ocasional': 'Cuando sales y pagas por horas o por día.',
+'Aire': 'Si fue gratis, deja el valor en 0: igual sirve para saber cada cuánto lo revisas.',
+};
+function abrirOtro(categoria) {
+categoriaOtro = categoria;
+fotro.reset();
+$('msg-otro').textContent = '';
+$('popup-otro-titulo').textContent = categoria === 'Aire' ? 'Le eché aire' : 'Pagué ' + categoria.toLowerCase();
+$('og-ayuda').textContent = AYUDA_OTRO[categoria];
+const mensual = categoria === 'Parqueadero mensual';
+$('og-campo-hasta').classList.toggle('oculto', !mensual);
+const ultimo = otros.find(o => o.categoria === categoria);
+fotro.fecha.value = hoy();
+fotro.fecha.max = hoy();
+fotro.valor.value = ultimo ? Number(ultimo.valor) : (categoria === 'Aire' ? 0 : '');
+fotro.lugar.value = ultimo?.lugar ?? '';
+if (mensual) fotro.hasta.value = masMeses(hoy(), 1);
+popupOtro.showModal();
+}
+document.querySelectorAll('[data-otro]').forEach(b => b.addEventListener('click', () => abrirOtro(b.dataset.otro)));
+popupOtro.querySelectorAll('[data-cerrar-otro]').forEach(b => b.addEventListener('click', () => popupOtro.close()));
+fotro.fecha.addEventListener('change', () => {
+if (categoriaOtro === 'Parqueadero mensual' && fotro.fecha.value) fotro.hasta.value = masMeses(fotro.fecha.value, 1);
+});
+fotro.addEventListener('submit', async (e) => {
+e.preventDefault();
+const msg = $('msg-otro');
+const d = leerFormulario(fotro);
+if (categoriaOtro !== 'Parqueadero mensual') d.hasta = null;
+if (d.valor == null || !Number.isFinite(d.valor) || d.valor < 0) { msg.textContent = 'Escribe el valor (0 si fue gratis).'; return; }
+if (!d.fecha) { msg.textContent = 'Escribe la fecha de pago.'; return; }
+if (d.fecha > hoy()) { msg.textContent = 'La fecha no puede ser futura.'; return; }
+if (categoriaOtro === 'Parqueadero mensual' && !(d.hasta > d.fecha)) { msg.textContent = '«Cubre hasta» debe ser después de la fecha de pago.'; return; }
+$('otro-guardar').disabled = true;
+const { error } = await db.from('otros_gastos').insert({ moto_id: moto.id, categoria: categoriaOtro, ...d });
+$('otro-guardar').disabled = false;
+if (error) { msg.textContent = 'No se guardó: ' + errorAmable(error); return; }
+popupOtro.close();
+await cargarOtros();
+});
