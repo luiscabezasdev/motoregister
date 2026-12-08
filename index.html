@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=e0fcaf79">
+<link rel="stylesheet" href="css/estilos.css?v=33912fd5">
 </head>
 <body>
 <header class="cabecera">
@@ -531,10 +531,33 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 </div>
 </form>
 </dialog>
+<dialog id="calendario" class="popup calendario" aria-label="Elegir fecha">
+<div class="cal-cabeza">
+<span id="cal-anio"></span>
+<b id="cal-elegida"></b>
+</div>
+<div class="cal-cuerpo">
+<div class="cal-mes">
+<button type="button" class="cal-flecha" id="cal-ant" aria-label="Mes anterior">‹</button>
+<select id="cal-mes-sel" aria-label="Mes"></select>
+<select id="cal-anio-sel" aria-label="Año"></select>
+<button type="button" class="cal-flecha" id="cal-sig" aria-label="Mes siguiente">›</button>
+</div>
+<div class="cal-semana" aria-hidden="true">
+<span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
+</div>
+<div class="cal-dias" id="cal-dias"></div>
+<div class="cal-acciones">
+<button type="button" class="enlace" id="cal-borrar">Borrar</button>
+<button type="button" class="btn-gris" id="cal-hoy">Hoy</button>
+<button type="button" class="btn-gris" id="cal-cancelar">Cancelar</button>
+</div>
+</div>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=4b6fb234"></script>
+<script src="js/app.js?v=50d79bac"></script>
 </body>
 </html>

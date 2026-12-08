@@ -63,6 +63,84 @@ barra.append(boton('‹ Anterior', pag - 1, 'Página anterior'), info, boton('Si
 $(id).replaceChildren(...visibles, barra);
 }
 const aPrimeraPagina = (id) => { paginas[id] = 1; };
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+let calCampo = null;
+let calVista = null;
+const aISO = (a, m, d) => `${a}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const fechaPermitida = (iso) => (!calCampo.min || iso >= calCampo.min) && (!calCampo.max || iso <= calCampo.max);
+function prepararFecha(input) {
+input.type = 'text';
+input.readOnly = true;
+input.classList.add('campo-fecha');
+input.placeholder = 'Toca para elegir';
+input.addEventListener('click', () => abrirCalendario(input));
+input.addEventListener('keydown', (e) => {
+if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirCalendario(input); }
+});
+}
+document.querySelectorAll('input[type=date]').forEach(prepararFecha);
+function abrirCalendario(input) {
+calCampo = input;
+const base = input.value || (input.max && input.max < hoy() ? input.max : hoy());
+const [a, m] = base.split('-').map(Number);
+calVista = { a, m: m - 1 };
+$('cal-borrar').classList.toggle('oculto', input.required);
+$('cal-hoy').disabled = !fechaPermitida(hoy());
+pintarCalendario();
+$('calendario').showModal();
+}
+function pintarCalendario() {
+const { a, m } = calVista;
+const elegida = calCampo.value;
+const hoyISO = hoy();
+$('cal-anio').textContent = elegida ? elegida.slice(0, 4) : 'Sin fecha';
+$('cal-elegida').textContent = elegida
+? fechaLocal(elegida).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' })
+: 'Elige un día';
+const anioHoy = Number(hoyISO.slice(0, 4));
+const anios = [];
+for (let x = Math.min(anioHoy - 15, a); x <= Math.max(anioHoy + 3, a); x++) anios.push(x);
+$('cal-mes-sel').replaceChildren(...MESES.map((nombre, i) => { const o = crear('option', '', nombre); o.value = i; return o; }));
+$('cal-anio-sel').replaceChildren(...anios.map(x => { const o = crear('option', '', x); o.value = x; return o; }));
+$('cal-mes-sel').value = m;
+$('cal-anio-sel').value = a;
+const huecos = (new Date(a, m, 1).getDay() + 6) % 7;
+const diasMes = new Date(a, m + 1, 0).getDate();
+const celdas = Array.from({ length: huecos }, () => crear('span'));
+for (let d = 1; d <= diasMes; d++) {
+const iso = aISO(a, m, d);
+const boton = crear('button', 'cal-dia' + (iso === hoyISO ? ' hoy' : '') + (iso === elegida ? ' elegido' : ''), d);
+boton.type = 'button';
+boton.disabled = !fechaPermitida(iso);
+boton.setAttribute('aria-label', fechaLarga(iso));
+boton.setAttribute('aria-pressed', String(iso === elegida));
+boton.addEventListener('click', () => ponerFecha(iso));
+celdas.push(boton);
+}
+$('cal-dias').replaceChildren(...celdas);
+$('cal-ant').disabled = Boolean(calCampo.min && aISO(a, m, 1) <= calCampo.min);
+$('cal-sig').disabled = Boolean(calCampo.max && aISO(a, m, diasMes) >= calCampo.max);
+}
+function moverMes(n) {
+const f = new Date(calVista.a, calVista.m + n, 1);
+calVista = { a: f.getFullYear(), m: f.getMonth() };
+pintarCalendario();
+}
+function ponerFecha(iso) {
+calCampo.value = iso;
+calCampo.dispatchEvent(new Event('input', { bubbles: true }));
+calCampo.dispatchEvent(new Event('change', { bubbles: true }));
+$('calendario').close();
+}
+$('cal-ant').addEventListener('click', () => moverMes(-1));
+$('cal-sig').addEventListener('click', () => moverMes(1));
+$('cal-mes-sel').addEventListener('change', (e) => { calVista.m = Number(e.target.value); pintarCalendario(); });
+$('cal-anio-sel').addEventListener('change', (e) => { calVista.a = Number(e.target.value); pintarCalendario(); });
+$('cal-hoy').addEventListener('click', () => ponerFecha(hoy()));
+$('cal-borrar').addEventListener('click', () => ponerFecha(''));
+$('cal-cancelar').addEventListener('click', () => $('calendario').close());
+$('calendario').addEventListener('click', (e) => { if (e.target === $('calendario')) $('calendario').close(); });
 function mostrar(vista) {
 for (const v of ['login', 'moto', 'tanqueos', 'mantenimiento', 'documentos', 'gastos']) {
 $('vista-' + v).classList.toggle('oculto', v !== vista);
@@ -109,6 +187,7 @@ $('form-aceite').classList.add('oculto');
 if ($('popup-doc').open) $('popup-doc').close();
 for (const f of ['form-soat', 'form-tecnomecanica', 'form-impuesto']) $(f).reset();
 if ($('popup-km').open) $('popup-km').close();
+if ($('calendario').open) $('calendario').close();
 for (const f of ['form-km', 'form-moto', 'form-login']) $(f).reset();
 for (const id of ['lista', 'estaciones', 'digitos', 'moto-nombre', 'moto-cc', 'moto-placa', 'km-mes', 'km-hace', 'rend-pie',
 'contador-tanqueos', 'p-gasto', 'p-rend', 'p-km', 'p-ult',
