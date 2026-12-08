@@ -32,6 +32,37 @@ if (clase) el.className = clase;
 if (texto != null) el.textContent = texto;
 return el;
 }
+const POR_PAGINA = 10;
+const paginas = {};
+function paginar(id, filas) {
+const total = Math.max(1, Math.ceil(filas.length / POR_PAGINA));
+const pag = Math.min(paginas[id] ?? 1, total);
+paginas[id] = pag;
+const ini = (pag - 1) * POR_PAGINA;
+const visibles = filas.slice(ini, ini + POR_PAGINA);
+if (total === 1) { $(id).replaceChildren(...visibles); return; }
+const ir = (n) => {
+paginas[id] = n;
+paginar(id, filas);
+$(id).scrollIntoView({ block: 'start', behavior: 'smooth' });
+};
+const boton = (texto, n, etiqueta) => {
+const b = crear('button', 'btn-pagina', texto);
+b.type = 'button';
+b.disabled = n < 1 || n > total;
+b.setAttribute('aria-label', etiqueta);
+b.addEventListener('click', () => ir(n));
+return b;
+};
+const barra = crear('nav', 'paginacion');
+barra.setAttribute('aria-label', 'Páginas');
+const info = crear('span', 'paginacion-info');
+info.append(crear('b', '', `Página ${pag} de ${total}`),
+crear('small', '', `${ini + 1}–${ini + visibles.length} de ${filas.length}`));
+barra.append(boton('‹ Anterior', pag - 1, 'Página anterior'), info, boton('Siguiente ›', pag + 1, 'Página siguiente'));
+$(id).replaceChildren(...visibles, barra);
+}
+const aPrimeraPagina = (id) => { paginas[id] = 1; };
 function mostrar(vista) {
 for (const v of ['login', 'moto', 'tanqueos', 'mantenimiento', 'documentos', 'gastos']) {
 $('vista-' + v).classList.toggle('oculto', v !== vista);
@@ -91,6 +122,7 @@ $(id).replaceChildren();
 }
 for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
 'gt-total', 'gt-mes', 'gt-km', 'gt-costo-km']) $(k).textContent = '–';
+for (const id in paginas) delete paginas[id];
 elegirPeriodo('mes', false);
 $('gt-desde').value = $('gt-hasta').value = '';
 elegirPeriodoTq('todo', false);
@@ -330,7 +362,7 @@ const fila = crear('div', 'tanqueo');
 fila.append(info, valores);
 return fila;
 });
-lista.replaceChildren(...tarjetas);
+paginar('lista', tarjetas);
 }
 async function borrarTanqueo(t) {
 if (!confirm(`¿Borrar la tanqueada del ${fechaLarga(t.fecha)} a los ${km(t.kilometraje)} km?`)) return;
@@ -709,8 +741,7 @@ fila.append(info, valores);
 return fila;
 };
 for (const tipo of Object.keys(NOMBRE_DOC)) {
-const lista = $('lista-' + tipo);
-lista.replaceChildren(...(docs[tipo].length ? docs[tipo].map(r => tarjeta(tipo, r))
+paginar('lista-' + tipo, (docs[tipo].length ? docs[tipo].map(r => tarjeta(tipo, r))
 : [crear('p', 'vacio', `Sin registros. Toca «+ Registrar» cuando ${tipo === 'impuesto' ? 'pagues' : 'compres o renueves'}.`)]));
 }
 pintarGastos();
@@ -942,7 +973,7 @@ const visibles = buscado ? mants.filter(m => coincide(m, buscado)) : mants;
 $('mant-resultado').textContent = buscado
 ? `${visibles.length} de ${mants.length}` + (visibles.length ? ' · ' + pesos(visibles.reduce((s, m) => s + Number(m.costo), 0)) : '')
 : '';
-$('lista-mant').replaceChildren(...(visibles.length ? visibles.map(tarjeta)
+paginar('lista-mant', (visibles.length ? visibles.map(tarjeta)
 : [crear('p', 'vacio', buscado ? `Nada coincide con «${$('mant-buscar').value.trim()}».`
 : 'Sin mantenimientos todavía. Toca «+ Registrar» cuando cambies algo.')]));
 pintarGastos();
@@ -953,7 +984,7 @@ const texto = sinTildes([m.tipo, m.posicion, m.marca, m.referencia, m.taller, m.
 .filter(Boolean).join(' '));
 return buscado.split(/\s+/).every(palabra => texto.includes(palabra));
 }
-$('mant-buscar').addEventListener('input', pintarMantenimientos);
+$('mant-buscar').addEventListener('input', () => { aPrimeraPagina('lista-mant'); pintarMantenimientos(); });
 async function borrarMantenimiento(m) {
 if (!confirm(`¿Borrar «${m.tipo}» del ${fechaLarga(m.fecha)}? No se puede deshacer.`)) return;
 const { error } = await db.from('mantenimientos').delete().eq('id', m.id);
@@ -1192,7 +1223,7 @@ fila.append(nombre, crear('b', '', pesos(x.valor)), barra);
 return fila;
 }) : [crear('p', 'vacio', 'Sin gastos en este periodo.')]));
 $('gt-contador').textContent = delPeriodo.length ? plural(delPeriodo.length, 'registro') : '';
-$('gt-lista').replaceChildren(...(delPeriodo.length ? delPeriodo.map(g => {
+paginar('gt-lista', (delPeriodo.length ? delPeriodo.map(g => {
 const fila = crear('div', 'movimiento');
 const info = crear('div');
 info.append(crear('div', '', g.titulo),
@@ -1209,13 +1240,14 @@ $('gt-desde').value = r.desde ?? '';
 $('gt-hasta').value = r.hasta;
 }
 periodo = nuevo;
+aPrimeraPagina('gt-lista');
 document.querySelectorAll('[data-periodo]').forEach(b => b.classList.toggle('activo', b.dataset.periodo === nuevo));
 $('gt-fechas').classList.toggle('oculto', nuevo !== 'rango');
 if (repintar) pintarGastos();
 }
 document.querySelectorAll('[data-periodo]').forEach(b => b.addEventListener('click', () => elegirPeriodo(b.dataset.periodo)));
-$('gt-desde').addEventListener('change', pintarGastos);
-$('gt-hasta').addEventListener('change', pintarGastos);
+$('gt-desde').addEventListener('change', () => { aPrimeraPagina('gt-lista'); pintarGastos(); });
+$('gt-hasta').addEventListener('change', () => { aPrimeraPagina('gt-lista'); pintarGastos(); });
 $('gt-hasta').max = $('gt-desde').max = hoy();
 async function cargarOtros() {
 const { data, error } = await db
@@ -1229,7 +1261,6 @@ otros = data ?? [];
 pintarOtros();
 }
 const detalleOtro = (o) => [o.lugar, o.hasta ? 'cubre hasta ' + fechaLarga(o.hasta) : '', o.nota].filter(Boolean).join(' · ');
-const MAX_OTROS = 8;
 function pintarOtros() {
 const mensual = otros.filter(o => o.categoria === 'Parqueadero mensual' && o.hasta)
 .sort((a, b) => b.hasta.localeCompare(a.hasta))[0];
@@ -1244,7 +1275,7 @@ estado.textContent = d < 0 ? `La mensualidad${donde} venció el ${fechaLarga(men
 : d <= 5 ? `La mensualidad${donde} vence en ${plural(d, 'día')} (${fechaLarga(mensual.hasta)}).`
 : `Mensualidad${donde} al día hasta el ${fechaLarga(mensual.hasta)}.`;
 }
-const filas = otros.slice(0, MAX_OTROS).map(o => {
+const filas = otros.map(o => {
 const fila = crear('div', 'movimiento');
 const info = crear('div');
 info.append(crear('div', '', o.categoria),
@@ -1257,8 +1288,7 @@ valores.append(crear('b', '', Number(o.valor) ? pesos(o.valor) : 'Gratis'), btn)
 fila.append(info, valores);
 return fila;
 });
-if (otros.length > MAX_OTROS) filas.push(crear('p', 'meta', `Ves los ${MAX_OTROS} más recientes; todos aparecen en Movimientos.`));
-$('og-lista').replaceChildren(...(filas.length ? filas
+paginar('og-lista', (filas.length ? filas
 : [crear('p', 'vacio', 'Sin registros. Usa los botones de arriba cuando pagues parqueadero o le eches aire.')]));
 const lugares = [...new Set(otros.map(o => o.lugar).filter(Boolean))];
 $('og-lugares').replaceChildren(...lugares.map(l => { const op = document.createElement('option'); op.value = l; return op; }));
@@ -1322,11 +1352,12 @@ $('tq-desde').value = r.desde ?? (tanqueos[0]?.fecha ?? '');
 $('tq-hasta').value = r.hasta;
 }
 periodoTq = nuevo;
+aPrimeraPagina('lista');
 document.querySelectorAll('[data-periodo-tq]').forEach(b => b.classList.toggle('activo', b.dataset.periodoTq === nuevo));
 $('tq-fechas').classList.toggle('oculto', nuevo !== 'rango');
 if (repintar) pintarLista();
 }
 document.querySelectorAll('[data-periodo-tq]').forEach(b => b.addEventListener('click', () => elegirPeriodoTq(b.dataset.periodoTq)));
-$('tq-desde').addEventListener('change', pintarLista);
-$('tq-hasta').addEventListener('change', pintarLista);
+$('tq-desde').addEventListener('change', () => { aPrimeraPagina('lista'); pintarLista(); });
+$('tq-hasta').addEventListener('change', () => { aPrimeraPagina('lista'); pintarLista(); });
 $('tq-hasta').max = $('tq-desde').max = hoy();
