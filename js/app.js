@@ -1440,3 +1440,24 @@ document.querySelectorAll('[data-periodo-tq]').forEach(b => b.addEventListener('
 $('tq-desde').addEventListener('change', () => { aPrimeraPagina('lista'); pintarLista(); });
 $('tq-hasta').addEventListener('change', () => { aPrimeraPagina('lista'); pintarLista(); });
 $('tq-hasta').max = $('tq-desde').max = hoy();
+const huellasDe = (direcciones) => [...new Set(direcciones.filter(d => d?.includes('?v=')))].sort().join(' ');
+const huellasActuales = huellasDe([...document.querySelectorAll('[src], [href]')]
+.map(el => el.getAttribute('src') ?? el.getAttribute('href')));
+let ultimaRevision = 0;
+async function revisarVersion() {
+if (!huellasActuales || Date.now() - ultimaRevision < 60_000) return;
+ultimaRevision = Date.now();
+try {
+const resp = await fetch(location.href.split('#')[0], { cache: 'reload' });
+if (!resp.ok) return;
+const html = await resp.text();
+const nuevas = huellasDe([...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]));
+if (nuevas && nuevas !== huellasActuales) $('aviso-version').classList.remove('oculto');
+} catch {
+}
+}
+$('btn-actualizar').addEventListener('click', () => location.reload());
+setTimeout(revisarVersion, 3000);
+document.addEventListener('visibilitychange', () => {
+if (document.visibilityState === 'visible') revisarVersion();
+});
