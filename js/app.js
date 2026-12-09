@@ -190,6 +190,7 @@ $('form-login').addEventListener('submit', async (e) => {
 e.preventDefault();
 if (entrando || revisarBloqueo()) return;
 entrando = true;
+marcarActividad();
 $('btn-entrar').disabled = true;
 $('msg-login').className = 'mensaje';
 $('msg-login').textContent = 'Entrando…';
@@ -214,10 +215,72 @@ const quedan = MAX_INTENTOS - fallos;
 $('msg-login').textContent = `Correo o contraseña incorrectos. Te ${quedan === 1 ? 'queda' : 'quedan'} ${plural(quedan, 'intento')}.`;
 });
 $('btn-salir').addEventListener('click', () => db.auth.signOut({ scope: 'global' }));
+const MS_INACTIVIDAD = 15 * 60_000;
+const MS_AVISO = 60_000;
+const CLAVE_ACTIVIDAD = 'ultima-actividad';
+let actividadMemoria = 0;
+let haySesion = false;
+let cerradaPorInactividad = false;
+function marcarActividad() {
+actividadMemoria = Date.now();
+try { localStorage.setItem(CLAVE_ACTIVIDAD, String(actividadMemoria)); } catch {   }
+}
+function tiempoRestante() {
+let ultima = actividadMemoria;
+try { ultima = Number(localStorage.getItem(CLAVE_ACTIVIDAD)) || ultima; } catch {   }
+if (!ultima || ultima > Date.now() + 5000) { marcarActividad(); return MS_INACTIVIDAD; }
+return ultima + MS_INACTIVIDAD - Date.now();
+}
+async function cerrarPorInactividad() {
+if (cerradaPorInactividad) return;
+cerradaPorInactividad = true;
+salirApp();
+await db.auth.signOut({ scope: 'local' });
+}
+function revisarInactividad() {
+if (!haySesion) return;
+const falta = tiempoRestante();
+const aviso = $('popup-inactividad');
+if (falta <= 0) { cerrarPorInactividad(); return; }
+if (falta <= MS_AVISO) {
+$('inactividad-seg').textContent = plural(Math.ceil(falta / 1000), 'segundo');
+if (!aviso.open) aviso.showModal();
+} else if (aviso.open) {
+aviso.close();
+}
+}
+let ultimaMarca = 0;
+function alUsarLaApp() {
+if (!haySesion || $('popup-inactividad').open || Date.now() - ultimaMarca < 5000) return;
+if (tiempoRestante() <= 0) { cerrarPorInactividad(); return; }
+ultimaMarca = Date.now();
+marcarActividad();
+}
+for (const evento of ['pointerdown', 'keydown', 'input', 'scroll']) {
+document.addEventListener(evento, alUsarLaApp, { capture: true, passive: true });
+}
+function seguirConectado() {
+if (tiempoRestante() > 0) marcarActividad();
+$('popup-inactividad').close();
+revisarInactividad();
+}
+$('inactividad-seguir').addEventListener('click', seguirConectado);
+$('popup-inactividad').addEventListener('cancel', (e) => { e.preventDefault(); seguirConectado(); });
+$('inactividad-salir').addEventListener('click', () => { salirApp(); db.auth.signOut({ scope: 'local' }); });
+setInterval(revisarInactividad, 1000);
+document.addEventListener('visibilitychange', () => {
+if (document.visibilityState === 'visible') revisarInactividad();
+});
 db.auth.onAuthStateChange((_evento, sesion) => {
-setTimeout(() => sesion ? iniciarApp(sesion.user) : salirApp(), 0);
+setTimeout(() => {
+if (!sesion) salirApp();
+else if (tiempoRestante() <= 0) cerrarPorInactividad();
+else iniciarApp(sesion.user);
+}, 0);
 });
 function salirApp() {
+haySesion = false;
+if ($('popup-inactividad').open) $('popup-inactividad').close();
 moto = null;
 tanqueos = [];
 lecturas = [];
@@ -260,9 +323,15 @@ $('tablero').classList.add('oculto');
 $('btn-salir').classList.add('oculto');
 $('pestanas').classList.add('oculto');
 mostrar('login');
+if (cerradaPorInactividad) {
+$('msg-login').className = 'mensaje';
+$('msg-login').textContent = 'Cerramos tu sesión por inactividad. Vuelve a entrar.';
+}
 revisarBloqueo();
 }
 async function iniciarApp(usuario) {
+haySesion = true;
+cerradaPorInactividad = false;
 $('btn-salir').classList.remove('oculto');
 const { data: perfil } = await db.from('perfiles').select('nombre').eq('id', usuario.id).maybeSingle();
 $('saludo').textContent = perfil?.nombre ? 'Hola, ' + perfil.nombre : 'Hola';
