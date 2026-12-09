@@ -150,8 +150,47 @@ b.classList.toggle('activa', b.dataset.vista === vista));
 }
 document.querySelectorAll('#pestanas button').forEach(b =>
 b.addEventListener('click', () => mostrar(b.dataset.vista)));
+const MAX_INTENTOS = 3;
+const MS_BLOQUEO = 5 * 60_000;
+const CLAVE_INTENTOS = 'intentos-login';
+let intentosMemoria = null;
+let relojBloqueo = null;
+let entrando = false;
+function leerIntentos() {
+let dato = intentosMemoria;
+try { dato = JSON.parse(localStorage.getItem(CLAVE_INTENTOS)) ?? dato; } catch {   }
+const falta = (dato?.vence ?? 0) - Date.now();
+return falta > 0 && falta <= MS_BLOQUEO ? dato : { fallos: 0, vence: 0 };
+}
+function guardarIntentos(dato) {
+intentosMemoria = dato;
+try {
+if (dato) localStorage.setItem(CLAVE_INTENTOS, JSON.stringify(dato));
+else localStorage.removeItem(CLAVE_INTENTOS);
+} catch {   }
+}
+function revisarBloqueo() {
+const { fallos, vence } = leerIntentos();
+const bloqueado = fallos >= MAX_INTENTOS;
+$('btn-entrar').disabled = bloqueado || entrando;
+if (bloqueado) {
+const seg = Math.ceil((vence - Date.now()) / 1000);
+$('msg-login').className = 'mensaje error';
+$('msg-login').textContent = `Demasiados intentos. Espera ${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')} para volver a probar.`;
+relojBloqueo ??= setInterval(revisarBloqueo, 1000);
+} else if (relojBloqueo) {
+clearInterval(relojBloqueo);
+relojBloqueo = null;
+$('msg-login').className = 'mensaje';
+$('msg-login').textContent = 'Ya puedes intentar de nuevo.';
+}
+return bloqueado;
+}
 $('form-login').addEventListener('submit', async (e) => {
 e.preventDefault();
+if (entrando || revisarBloqueo()) return;
+entrando = true;
+$('btn-entrar').disabled = true;
 $('msg-login').className = 'mensaje';
 $('msg-login').textContent = 'Entrando…';
 const { error } = await db.auth.signInWithPassword({
@@ -159,10 +198,20 @@ email: $('correo').value.trim(),
 password: $('clave').value,
 });
 $('clave').value = '';
-if (error) {
+entrando = false;
+$('btn-entrar').disabled = false;
+if (!error) { guardarIntentos(null); return; }
 $('msg-login').className = 'mensaje error';
-$('msg-login').textContent = 'Correo o contraseña incorrectos.';
+if (error.code !== 'invalid_credentials') {
+$('msg-login').textContent = error.status === 429
+? 'Demasiados intentos seguidos. Espera unos minutos.' : errorAmable(error);
+return;
 }
+const fallos = leerIntentos().fallos + 1;
+guardarIntentos({ fallos, vence: Date.now() + MS_BLOQUEO });
+if (revisarBloqueo()) return;
+const quedan = MAX_INTENTOS - fallos;
+$('msg-login').textContent = `Correo o contraseña incorrectos. Te ${quedan === 1 ? 'queda' : 'quedan'} ${plural(quedan, 'intento')}.`;
 });
 $('btn-salir').addEventListener('click', () => db.auth.signOut({ scope: 'global' }));
 db.auth.onAuthStateChange((_evento, sesion) => {
@@ -211,6 +260,7 @@ $('tablero').classList.add('oculto');
 $('btn-salir').classList.add('oculto');
 $('pestanas').classList.add('oculto');
 mostrar('login');
+revisarBloqueo();
 }
 async function iniciarApp(usuario) {
 $('btn-salir').classList.remove('oculto');
