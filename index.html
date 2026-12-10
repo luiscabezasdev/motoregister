@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=3c1599c5">
+<link rel="stylesheet" href="css/estilos.css?v=eee8f7e0">
 </head>
 <body>
 <header class="cabecera">
@@ -199,6 +199,11 @@ echados desde la anterior. Si una no fue a tanque lleno, sus galones se suman a 
 </div>
 </section>
 <section id="vista-mantenimiento" class="oculto">
+<div class="periodos cambio-vista" role="group" aria-label="Ver en Mantenimiento">
+<button type="button" data-vista-mant="historial" class="activo" aria-pressed="true">Historial</button>
+<button type="button" data-vista-mant="presupuesto" aria-pressed="false">Presupuesto</button>
+</div>
+<div id="mant-historial">
 <div class="kpis kpis-3">
 <div class="kpi"><small>Gastado en el último año</small><b id="m-anio">–</b><span id="m-anio-pie"></span></div>
 <div class="kpi"><small>Último cambio de aceite</small><b id="m-aceite">–</b><span id="m-aceite-pie"></span></div>
@@ -219,6 +224,32 @@ aria-label="Buscar en el historial de mantenimiento" maxlength="60" autocomplete
 </div>
 <div id="duraciones" class="duraciones"></div>
 <div id="lista-mant" class="lista"></div>
+</div>
+</div>
+<div id="mant-presupuesto" class="oculto">
+<div class="tarjeta presu-total">
+<div class="tarjeta-cabeza">
+<div>
+<p class="sub">Aparta al mes para mantenimiento</p>
+<b class="presu-valor" id="pr-total">–</b>
+</div>
+<button type="button" class="btn-gris btn-chico" id="btn-pr-ajustes">Ajustes</button>
+</div>
+<div class="presu-barra" id="pr-barra" aria-hidden="true"></div>
+<div class="presu-leyenda" id="pr-leyenda"></div>
+<p class="sub" id="pr-anio"></p>
+<p class="sub" id="pr-km"></p>
+</div>
+<div class="tarjeta" id="pr-caja-falta">
+<h2>Falta completar</h2>
+<p class="sub" id="pr-falta-pie"></p>
+<div class="botones-otros" id="pr-falta"></div>
+</div>
+<div class="tarjeta">
+<h2>Lo próximo</h2>
+<p class="sub">Ordenado por fecha. Toca una pieza para cambiar su precio o su intervalo.</p>
+<div class="presu-lista" id="pr-lista"></div>
+</div>
 </div>
 </section>
 <section id="vista-gastos" class="oculto">
@@ -460,6 +491,48 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 </div>
 </form>
 </dialog>
+<dialog id="popup-pieza" class="popup" aria-labelledby="popup-pieza-titulo">
+<form id="form-pieza" novalidate>
+<div class="popup-cabeza">
+<h2 id="popup-pieza-titulo">Pieza</h2>
+<button type="button" class="popup-cerrar" data-cerrar-pieza aria-label="Cerrar">×</button>
+</div>
+<p class="popup-sub" id="pieza-ayuda"></p>
+<label>Cuánto cuesta ($)<input name="costo" type="number" min="1" inputmode="numeric"></label>
+<p class="popup-ayuda" id="pieza-ultimo"></p>
+<div id="pieza-intervalo">
+<div class="fila">
+<div><label>Cada cuántos km<input name="cada_km" type="number" min="500" max="100000" inputmode="numeric"></label></div>
+<div><label>O cada cuántos meses<input name="cada_meses" type="number" min="1" max="120" inputmode="numeric"></label></div>
+</div>
+<label id="pieza-campo-cambios" class="oculto">O cada cuántos cambios de aceite
+<input name="cada_cambios" type="number" min="1" max="20" inputmode="numeric"></label>
+<p class="popup-ayuda" id="pieza-dura"></p>
+</div>
+<p id="msg-pieza" class="mensaje error"></p>
+<div class="popup-acciones">
+<button type="button" class="btn-gris" data-cerrar-pieza>Cancelar</button>
+<button type="submit" class="btn-amarillo" id="pieza-guardar">Guardar</button>
+</div>
+</form>
+</dialog>
+<dialog id="popup-ajustes" class="popup" aria-labelledby="popup-ajustes-titulo">
+<form id="form-ajustes" novalidate>
+<div class="popup-cabeza">
+<h2 id="popup-ajustes-titulo">Ajustes del presupuesto</h2>
+<button type="button" class="popup-cerrar" data-cerrar-ajustes aria-label="Cerrar">×</button>
+</div>
+<label>Imprevistos (%)<input name="imprevistos_pct" type="number" min="0" max="50" inputmode="numeric"></label>
+<p class="popup-ayuda">Un colchón para lo que no está en la lista, como una pinchada.</p>
+<label>Km que ruedas al mes<input name="km_mes" type="number" min="1" max="20000" inputmode="numeric"></label>
+<p class="popup-ayuda" id="ajustes-km"></p>
+<p id="msg-ajustes" class="mensaje error"></p>
+<div class="popup-acciones">
+<button type="button" class="btn-gris" data-cerrar-ajustes>Cancelar</button>
+<button type="submit" class="btn-amarillo" id="ajustes-guardar">Guardar</button>
+</div>
+</form>
+</dialog>
 <datalist id="og-lugares"></datalist>
 <datalist id="aseguradoras">
 <option>SURA</option><option>Seguros Bolívar</option><option>Seguros del Estado</option><option>La Previsora</option>
@@ -571,6 +644,6 @@ Lo que no hayas guardado se perderá.</p>
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=0c576ca8"></script>
+<script src="js/app.js?v=b54b7b44"></script>
 </body>
 </html>

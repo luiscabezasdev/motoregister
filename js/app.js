@@ -19,6 +19,9 @@ let ahorro = {};
 let mants = [];
 let aceiteCfg = null;
 let otros = [];
+let presuPiezas = {};
+let presuCfg = null;
+let presuError = false;
 const $ = (id) => document.getElementById(id);
 const pesos = (n) => '$' + Math.round(n).toLocaleString('es-CO');
 const km = (n) => Math.round(n).toLocaleString('es-CO');
@@ -289,6 +292,12 @@ ahorro = {};
 mants = [];
 aceiteCfg = null;
 otros = [];
+presuPiezas = {};
+presuCfg = null;
+presuError = false;
+for (const p of ['popup-pieza', 'popup-ajustes']) if ($(p).open) $(p).close();
+for (const f of ['form-pieza', 'form-ajustes']) $(f).reset();
+elegirVistaMant('historial');
 if ($('popup-otro').open) $('popup-otro').close();
 $('form-otro').reset();
 if ($('popup-mant').open) $('popup-mant').close();
@@ -308,11 +317,13 @@ for (const id of ['lista', 'estaciones', 'digitos', 'moto-nombre', 'moto-cc', 'm
 'lista-mant', 'duraciones', 'talleres', 'm-anio-pie', 'm-aceite-pie', 'm-lav-pie', 'msg-aceite',
 'gt-rango', 'gt-total-pie', 'gt-mes-pie', 'gt-km-pie', 'gt-costo-km-pie',
 'gt-categorias', 'gt-lista', 'gt-contador', 'gt-ahorro', 'gt-ahorro-total', 'mant-resultado',
-'og-lista', 'og-mensualidad', 'og-lugares', 'tq-resumen']) {
+'og-lista', 'og-mensualidad', 'og-lugares', 'tq-resumen',
+'pr-barra', 'pr-leyenda', 'pr-anio', 'pr-km', 'pr-falta', 'pr-falta-pie', 'pr-lista',
+'popup-pieza-titulo', 'pieza-ultimo', 'pieza-dura', 'ajustes-km']) {
 $(id).replaceChildren();
 }
 for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
-'gt-total', 'gt-mes', 'gt-km', 'gt-costo-km']) $(k).textContent = '–';
+'gt-total', 'gt-mes', 'gt-km', 'gt-costo-km', 'pr-total']) $(k).textContent = '–';
 for (const id in paginas) delete paginas[id];
 elegirPeriodo('mes', false);
 $('gt-desde').value = $('gt-hasta').value = '';
@@ -350,7 +361,7 @@ llenarFormMoto();
 $('pestanas').classList.remove('oculto');
 mostrar('tanqueos');
 $('form-aceite').classList.remove('oculto');
-await Promise.all([cargarLecturas(), cargarDocumentos(), cargarMantenimientos(), cargarAceite(), cargarOtros()]);
+await Promise.all([cargarLecturas(), cargarDocumentos(), cargarMantenimientos(), cargarAceite(), cargarOtros(), cargarPresupuesto()]);
 cargarTanqueos();
 }
 function llenarFormMoto() {
@@ -1110,15 +1121,15 @@ if (error) errorAmable(error);
 mants = data ?? [];
 pintarMantenimientos();
 }
-function duracionesMant() {
-const salida = [];
-for (const rubro of RUBROS_DURACION) {
-const r = mants.filter(m => esDelRubro(m, rubro)).sort((a, b) => a.kilometraje - b.kilometraje);
+function duracionPromedio(registros) {
+const r = [...registros].sort((a, b) => a.kilometraje - b.kilometraje);
 const difs = r.slice(1).map((x, i) => x.kilometraje - r[i].kilometraje).filter(d => d > 0);
-if (!difs.length) continue;
-salida.push({ rubro, promedio: difs.reduce((a, b) => a + b, 0) / difs.length });
+return difs.length ? difs.reduce((a, b) => a + b, 0) / difs.length : null;
 }
-return salida;
+function duracionesMant() {
+return RUBROS_DURACION
+.map(rubro => ({ rubro, promedio: duracionPromedio(mants.filter(m => esDelRubro(m, rubro))) }))
+.filter(d => d.promedio);
 }
 function pintarMantenimientos() {
 const haceUnAnio = (Number(hoy().slice(0, 4)) - 1) + hoy().slice(4);
@@ -1175,6 +1186,7 @@ paginar('lista-mant', (visibles.length ? visibles.map(tarjeta)
 : [crear('p', 'vacio', buscado ? `Nada coincide con «${$('mant-buscar').value.trim()}».`
 : 'Sin mantenimientos todavía. Toca «+ Registrar» cuando cambies algo.')]));
 pintarGastos();
+pintarPresupuesto();
 }
 const sinTildes = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function coincide(m, buscado) {
@@ -1339,6 +1351,216 @@ if (error) return;
 aceiteCfg = fila;
 llenarFormAceite();
 pintarTablero();
+});
+const IMPREVISTOS_DEFECTO = 10;
+const PIEZAS = [...RUBROS_DURACION, 'Mantenimiento general'];
+const AYUDA_PIEZA = {
+'Aceite': 'Aceite, filtro y mano de obra. Cada cuánto se cambia lo decides en la pestaña Moto.',
+'Llantas · Delantera': 'La llanta con montaje y balanceo. Pregunta también cuántos km suele durar.',
+'Llantas · Trasera': 'La llanta con montaje y balanceo. Suele gastarse antes que la delantera.',
+'Kit de arrastre': 'Cadena, piñón y corona, con mano de obra.',
+'Pastillas de freno · Delanteras': 'Dependen de cómo frenas. Con dos cambios registrados calculo cuánto te duran.',
+'Pastillas de freno · Traseras': 'Dependen de cómo frenas. Con dos cambios registrados calculo cuánto te duran.',
+'Líquido de frenos': 'Normalmente se cambia por tiempo, no por km. Mira tu manual.',
+'Batería': 'Se gasta más por tiempo que por km.',
+'Aceite de barras': 'El de la suspensión delantera.',
+'Mantenimiento general': 'El alistamiento antes de la tecnomecánica.',
+};
+async function cargarPresupuesto() {
+const [p, c] = await Promise.all([
+db.from('presupuesto_piezas').select('*').eq('moto_id', moto.id),
+db.from('presupuesto_config').select('*').eq('moto_id', moto.id).maybeSingle(),
+]);
+presuError = Boolean(p.error || c.error);
+if (presuError) errorAmable(p.error ?? c.error);
+presuPiezas = Object.fromEntries((p.data ?? []).map(x => [x.pieza, x]));
+presuCfg = c.data ?? null;
+pintarPresupuesto();
+}
+function kmMesPresupuesto(sinManual = false) {
+if (presuCfg?.km_mes && !sinManual) return { valor: presuCfg.km_mes, fuente: 'el dato de Ajustes' };
+const real = kmPorMes();
+if (real) return { valor: real, fuente: 'según tus registros' };
+const ultimo = ultimoRegistro();
+if (moto.estado === 'Nueva' && moto.fecha_compra && ultimo?.km) {
+const meses = mesesEntre(moto.fecha_compra, ultimo.fecha);
+if (meses >= 1) return { valor: ultimo.km / meses, fuente: 'estimado desde que la compraste' };
+}
+return { valor: null, fuente: '' };
+}
+const registrosPieza = (pieza) => mants
+.filter(m => esDelRubro(m, pieza) && (pieza !== 'Kit de arrastre' || !m.posicion || m.posicion === 'Completo'))
+.sort((a, b) => b.kilometraje - a.kilometraje || b.fecha.localeCompare(a.fecha));
+function calcularPieza(pieza, kmMes) {
+const p = presuPiezas[pieza] ?? {};
+const historial = registrosPieza(pieza), ultimo = historial[0] ?? null;
+const pagado = historial.find(m => Number(m.costo) > 0);
+const usaCotizado = Boolean(p.costo) && (!pagado || p.cotizado_en >= pagado.fecha);
+const costo = usaCotizado ? Number(p.costo) : pagado ? Number(pagado.costo) : null;
+const aceite = intervaloAceite(), dura = duracionPromedio(historial);
+const cadaKm = pieza === 'Aceite' ? aceite?.km ?? null
+: p.cada_km ?? (p.cada_cambios && aceite?.km ? p.cada_cambios * aceite.km : null) ?? (p.cada_meses ? null : dura);
+const cadaMeses = pieza === 'Aceite' ? aceite?.meses ?? null : p.cada_meses ?? null;
+const opciones = [cadaKm && kmMes ? cadaKm / kmMes : null, cadaMeses].filter(Boolean);
+const meses = opciones.length ? Math.min(...opciones) : null;
+const proxKm = ultimo && cadaKm ? ultimo.kilometraje + cadaKm : null;
+const fechas = [];
+if (proxKm && kmMes) {
+const d = fechaLocal(hoy());
+d.setDate(d.getDate() + Math.round((proxKm - kmActual()) / kmMes * 30.4));
+fechas.push(d.toLocaleDateString('en-CA'));
+}
+if (ultimo && cadaMeses) fechas.push(masMeses(ultimo.fecha, cadaMeses));
+let fecha = fechas.sort()[0] ?? null;
+if (pieza === 'Mantenimiento general' && cadaMeses === 12 && !cadaKm && venceRtm()) {
+const d = fechaLocal(venceRtm());
+d.setDate(d.getDate() - 5);
+fecha = d.toLocaleDateString('en-CA');
+}
+const falta = [costo ? '' : 'precio', meses ? '' : 'cada cuánto'].filter(Boolean);
+return { pieza, costo, usaCotizado, costoFecha: usaCotizado ? p.cotizado_en : pagado?.fecha ?? null,
+pagado, dura, proxKm, fecha, falta, mensual: falta.length ? 0 : costo / meses };
+}
+function calcularPresupuesto() {
+const kmMes = kmMesPresupuesto();
+const filas = PIEZAS.map(x => calcularPieza(x, kmMes.valor));
+const listas = filas.filter(f => !f.falta.length);
+const subtotal = listas.reduce((s, f) => s + f.mensual, 0);
+const pct = presuCfg?.imprevistos_pct ?? IMPREVISTOS_DEFECTO;
+const imprevistos = subtotal * pct / 100;
+return { kmMes, listas, faltan: filas.filter(f => f.falta.length), pct, imprevistos, total: subtotal + imprevistos };
+}
+function pintarPresupuesto() {
+if (!moto) return;
+if (presuError) {
+$('pr-total').textContent = '–';
+for (const id of ['pr-barra', 'pr-leyenda', 'pr-km', 'pr-falta', 'pr-falta-pie', 'pr-lista']) $(id).replaceChildren();
+$('pr-anio').textContent = 'No se pudo cargar el presupuesto. Recarga la página.';
+return;
+}
+const r = calcularPresupuesto();
+$('pr-total').textContent = r.listas.length ? pesos(r.total) : '–';
+$('pr-anio').textContent = r.listas.length
+? `${pesos(r.total * 12)} al año · incluye ${r.listas.length} de ${PIEZAS.length} piezas`
+: 'Completa el precio y el intervalo de una pieza para empezar.';
+$('pr-km').textContent = r.kmMes.valor ? `Con ${km(r.kmMes.valor)} km al mes, ${r.kmMes.fuente}.`
+: 'Escribe en Ajustes cuántos km ruedas al mes para usar los intervalos en km.';
+const orden = [...r.listas].sort((a, b) => b.mensual - a.mensual);
+const otras = orden.slice(4).reduce((s, f) => s + f.mensual, 0);
+const partes = [...orden.slice(0, 4).map((f, i) => [f.pieza, f.mensual, 'seg-' + i]),
+['Otras', otras, 'seg-4'], [`Imprevistos ${r.pct}%`, r.imprevistos, 'seg-5']].filter(x => x[1] > 0);
+$('pr-barra').replaceChildren(...partes.map(([, valor, clase]) => {
+const i = crear('i', clase);
+i.style.width = valor / r.total * 100 + '%';
+return i;
+}));
+$('pr-leyenda').replaceChildren(...partes.map(([nombre, valor, clase]) => {
+const s = crear('span');
+s.append(crear('i', clase), `${nombre} `, crear('b', '', pesos(valor)));
+return s;
+}));
+$('pr-caja-falta').classList.toggle('oculto', !r.faltan.length);
+$('pr-falta-pie').textContent = `El total todavía no incluye ${r.faltan.length === 1 ? 'esta pieza' : 'estas ' + r.faltan.length + ' piezas'}, así que necesitas apartar más.`;
+$('pr-falta').replaceChildren(...r.faltan.map(f => {
+const b = crear('button', 'presu-falta', f.pieza);
+b.type = 'button';
+b.append(crear('small', '', 'Falta: ' + f.falta.join(' y ')));
+b.addEventListener('click', () => abrirPieza(f.pieza));
+return b;
+}));
+const porFecha = [...r.listas].sort((a, b) => (a.fecha ?? '9999').localeCompare(b.fecha ?? '9999'));
+$('pr-lista').replaceChildren(...(porFecha.length ? porFecha.map(f => {
+const toca = Boolean(f.fecha && f.fecha <= hoy()) || Boolean(f.proxKm && f.proxKm <= kmActual());
+const cuando = toca ? 'Ya toca'
+: f.fecha ? fechaLocal(f.fecha).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })
+: 'Registra el último cambio para saber cuándo toca';
+const b = crear('button', 'presu-fila');
+b.type = 'button';
+const info = crear('span', 'presu-info');
+info.append(crear('b', '', f.pieza),
+crear('small', toca ? 'toca' : '', cuando + (f.proxKm ? ` · ${km(f.proxKm)} km` : '')),
+crear('small', '', `${pesos(f.costo)} ${f.usaCotizado ? 'cotizado' : 'pagado'} el ${fechaLarga(f.costoFecha)}`));
+const valor = crear('span', 'presu-mes');
+valor.append(crear('b', '', pesos(f.mensual)), crear('small', '', 'al mes'));
+b.append(info, valor);
+b.addEventListener('click', () => abrirPieza(f.pieza));
+return b;
+}) : [crear('p', 'vacio', 'Todavía no hay piezas completas.')]));
+}
+function elegirVistaMant(vista) {
+$('mant-historial').classList.toggle('oculto', vista !== 'historial');
+$('mant-presupuesto').classList.toggle('oculto', vista !== 'presupuesto');
+document.querySelectorAll('[data-vista-mant]').forEach(b => {
+b.classList.toggle('activo', b.dataset.vistaMant === vista);
+b.setAttribute('aria-pressed', String(b.dataset.vistaMant === vista));
+});
+}
+document.querySelectorAll('[data-vista-mant]').forEach(b => b.addEventListener('click', () => elegirVistaMant(b.dataset.vistaMant)));
+const fpieza = $('form-pieza');
+let piezaAbierta = null;
+function abrirPieza(pieza) {
+piezaAbierta = pieza;
+fpieza.reset();
+$('msg-pieza').textContent = '';
+const p = presuPiezas[pieza] ?? {}, f = calcularPieza(pieza, kmMesPresupuesto().valor);
+$('popup-pieza-titulo').textContent = pieza;
+$('pieza-ayuda').textContent = AYUDA_PIEZA[pieza] ?? 'El repuesto con mano de obra.';
+fpieza.costo.value = f.usaCotizado ? Number(p.costo) : '';
+$('pieza-ultimo').textContent = f.pagado
+? `Último pago: ${pesos(f.pagado.costo)} el ${fechaLarga(f.pagado.fecha)}. Si lo dejas vacío, uso ese.` : '';
+for (const campo of ['cada_km', 'cada_meses', 'cada_cambios']) fpieza[campo].value = p[campo] ?? '';
+$('pieza-intervalo').classList.toggle('oculto', pieza === 'Aceite');
+$('pieza-campo-cambios').classList.toggle('oculto', pieza !== 'Filtro de aire');
+$('pieza-dura').textContent = f.dura ? `Según tu historial te dura ${km(f.dura)} km. Si lo dejas vacío, uso ese dato.`
+: 'Si llenas varios, cuenta lo que llegue primero.';
+$('popup-pieza').showModal();
+}
+document.querySelectorAll('[data-cerrar-pieza]').forEach(b => b.addEventListener('click', () => $('popup-pieza').close()));
+const enteroOVacio = (v, min, max) => v == null || (Number.isInteger(v) && v >= min && v <= max);
+fpieza.addEventListener('submit', async (e) => {
+e.preventDefault();
+const msg = $('msg-pieza');
+const d = leerFormulario(fpieza);
+if (!enteroOVacio(d.costo, 1, 99_999_999)) { msg.textContent = 'Escribe el precio sin puntos ni decimales. Ejemplo: 250000.'; return; }
+if (!enteroOVacio(d.cada_km, 500, 100000)) { msg.textContent = 'Los km deben estar entre 500 y 100.000.'; return; }
+if (!enteroOVacio(d.cada_meses, 1, 120)) { msg.textContent = 'Los meses deben estar entre 1 y 120.'; return; }
+if (!enteroOVacio(d.cada_cambios, 1, 20)) { msg.textContent = 'Los cambios de aceite deben estar entre 1 y 20.'; return; }
+const antes = presuPiezas[piezaAbierta];
+const mismoPrecio = antes?.costo && Number(antes.costo) === d.costo;
+const fila = { moto_id: moto.id, pieza: piezaAbierta, ...d,
+cotizado_en: d.costo ? (mismoPrecio ? antes.cotizado_en : hoy()) : null };
+$('pieza-guardar').disabled = true;
+const { error } = await db.from('presupuesto_piezas').upsert(fila);
+$('pieza-guardar').disabled = false;
+if (error) { msg.textContent = 'No se guardó: ' + errorAmable(error); return; }
+$('popup-pieza').close();
+await cargarPresupuesto();
+});
+const fajustes = $('form-ajustes');
+$('btn-pr-ajustes').addEventListener('click', () => {
+fajustes.reset();
+$('msg-ajustes').textContent = '';
+fajustes.imprevistos_pct.value = presuCfg?.imprevistos_pct ?? IMPREVISTOS_DEFECTO;
+fajustes.km_mes.value = presuCfg?.km_mes ?? '';
+const auto = kmMesPresupuesto(true);
+$('ajustes-km').textContent = auto.valor ? `Si lo dejas vacío uso ${km(auto.valor)} km, ${auto.fuente}.`
+: 'Con un mes de registros lo calculo solo.';
+$('popup-ajustes').showModal();
+});
+document.querySelectorAll('[data-cerrar-ajustes]').forEach(b => b.addEventListener('click', () => $('popup-ajustes').close()));
+fajustes.addEventListener('submit', async (e) => {
+e.preventDefault();
+const msg = $('msg-ajustes');
+const d = leerFormulario(fajustes);
+d.imprevistos_pct ??= 0;
+if (!enteroOVacio(d.imprevistos_pct, 0, 50)) { msg.textContent = 'Los imprevistos deben estar entre 0 y 50%.'; return; }
+if (!enteroOVacio(d.km_mes, 1, 20000)) { msg.textContent = 'Los km al mes deben estar entre 1 y 20.000.'; return; }
+$('ajustes-guardar').disabled = true;
+const { error } = await db.from('presupuesto_config').upsert({ moto_id: moto.id, ...d });
+$('ajustes-guardar').disabled = false;
+if (error) { msg.textContent = 'No se guardó: ' + errorAmable(error); return; }
+$('popup-ajustes').close();
+await cargarPresupuesto();
 });
 let periodo = 'mes';
 const diaSiguiente = (s) => { const d = fechaLocal(s); d.setDate(d.getDate() + 1); return d.toLocaleDateString('en-CA'); };

@@ -195,6 +195,30 @@ border:1px solid var(--borde); font-size:.85rem; font-weight:600; }
 .recordatorio { margin-bottom:20px; border-style:dashed; border-color:rgba(255,207,46,.45); }
 .recordatorio-total { color:var(--amarillo); font:800 1.3rem var(--mono); white-space:nowrap; }
 .recordatorio .cat-barra i { background:var(--verde); }
+.cambio-vista { margin:0 0 16px; }
+#mant-presupuesto { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+.presu-valor { display:block; color:var(--amarillo); font:800 clamp(2rem,7vw,2.8rem)/1.2 var(--mono); }
+.presu-barra { display:flex; gap:2px; height:12px; border-radius:6px; overflow:hidden; margin:8px 0 12px; background:var(--borde-2); }
+.presu-barra i { display:block; height:100%; }
+.presu-barra:empty { display:none; }
+.presu-leyenda { display:flex; flex-wrap:wrap; gap:6px 16px; color:var(--suave); font-size:.8rem; }
+.presu-leyenda i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:6px; }
+.presu-leyenda b { color:var(--texto); font-family:var(--mono); }
+.seg-0 { background:var(--amarillo); } .seg-1 { background:#6aa9ff; } .seg-2 { background:var(--verde); }
+.seg-3 { background:#c79bff; } .seg-4 { background:#ff9d6b; } .seg-5 { background:#8b919b; }
+#pr-falta { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); margin:14px 0 0; }
+.presu-falta { padding:10px 14px; text-align:left; background:none; color:var(--texto); font-weight:600; font-size:.88rem;
+border:1px dashed var(--borde-2); }
+.presu-falta small { display:block; color:var(--suave); font-weight:500; font-size:.76rem; }
+.presu-falta:hover, .presu-fila:hover { border-color:var(--amarillo); }
+.presu-lista { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(320px,100%), 1fr)); gap:10px; margin-top:14px; }
+.presu-fila { display:flex; justify-content:space-between; gap:12px; padding:14px 16px; text-align:left;
+background:var(--panel-2); color:var(--texto); border:1px solid var(--borde); }
+.presu-info { flex:1; min-width:0; overflow-wrap:break-word; }
+.presu-fila small { display:block; color:var(--suave); font-size:.78rem; margin-top:2px; }
+.presu-fila small.toca { color:var(--amarillo); font-weight:700; }
+.presu-mes { flex:none; text-align:right; }
+.presu-mes b { font-family:var(--mono); }
 .otros { margin-bottom:20px; }
 .botones-otros { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 14px; }
 .sub.aviso { color:var(--amarillo); }
