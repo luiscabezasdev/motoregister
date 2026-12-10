@@ -150,6 +150,7 @@ $('vista-' + v).classList.toggle('oculto', v !== vista);
 }
 document.querySelectorAll('#pestanas button').forEach(b =>
 b.classList.toggle('activa', b.dataset.vista === vista));
+if (vista === 'tanqueos') pintarAnalisis();
 }
 document.querySelectorAll('#pestanas button').forEach(b =>
 b.addEventListener('click', () => mostrar(b.dataset.vista)));
@@ -292,6 +293,9 @@ ahorro = {};
 mants = [];
 aceiteCfg = null;
 otros = [];
+bombaElegida = null;
+if ($('popup-resultado').open) $('popup-resultado').close();
+elegirVistaTq('historial');
 presuPiezas = {};
 presuCfg = null;
 presuError = false;
@@ -321,12 +325,15 @@ for (const id of ['lista', 'estaciones', 'digitos', 'moto-nombre', 'moto-cc', 'm
 'og-lista', 'og-mensualidad', 'og-lugares', 'tq-resumen',
 'pr-barra', 'pr-leyenda', 'pr-anio', 'pr-km', 'pr-falta', 'pr-falta-pie', 'pr-lista',
 'popup-pieza-titulo', 'marcas', 'pieza-ultimo', 'pieza-dura', 'ajustes-km',
-'ac-precio', 'ac-valor', 'ac-nota', 'ac-msg', 'cotiza-ultimo', 'cotiza-compara']) {
+'ac-precio', 'ac-valor', 'ac-nota', 'ac-msg', 'cotiza-ultimo', 'cotiza-compara',
+'an-ahora', 'an-comparar', 'an-falta', 'an-bomba', 'an-p-ult-pie', 'an-p-total-pie', 'an-p-nota', 'an-p-tabla',
+'resultado-valor', 'resultado-lineas']) {
 $(id).replaceChildren();
 }
 for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
 'gt-total', 'gt-mes', 'gt-km', 'gt-costo-km', 'pr-total',
-'ac-meses', 'ac-cambios', 'ac-anual', 'cotiza-total']) $(k).textContent = '–';
+'ac-meses', 'ac-cambios', 'ac-anual', 'cotiza-total',
+'an-p-ult', 'an-p-total', 'an-p-desv']) $(k).textContent = '–';
 for (const id in paginas) delete paginas[id];
 elegirPeriodo('mes', false);
 $('gt-desde').value = $('gt-hasta').value = '';
@@ -356,6 +363,7 @@ $('tablero').classList.add('oculto');
 $('pestanas').classList.add('oculto');
 $('titulo-moto').textContent = 'Registra tu moto para empezar';
 $('campo-companero').classList.remove('oculto');
+$('campo-tanque').classList.add('oculto');
 $('form-aceite').classList.add('oculto');
 mostrar('moto');
 return;
@@ -371,7 +379,8 @@ function llenarFormMoto() {
 const f = $('form-moto');
 $('titulo-moto').textContent = 'Tu moto';
 $('campo-companero').classList.add('oculto');
-for (const campo of ['marca', 'modelo', 'cilindraje', 'estado', 'placa', 'km_inicial', 'fecha_compra']) {
+$('campo-tanque').classList.remove('oculto');
+for (const campo of ['marca', 'modelo', 'cilindraje', 'estado', 'placa', 'km_inicial', 'fecha_compra', 'tanque_litros']) {
 f[campo].value = moto[campo] ?? '';
 }
 }
@@ -394,6 +403,7 @@ p_correo_companero: v('correo_companero'),
 marca: v('marca'), modelo: v('modelo'), cilindraje: n('cilindraje'),
 estado: f.estado.value, placa: v('placa')?.toUpperCase() ?? null,
 km_inicial: n('km_inicial'), fecha_compra: v('fecha_compra'),
+...('tanque_litros' in moto ? { tanque_litros: n('tanque_litros') } : {}),
 }).eq('id', moto.id));
 }
 msg.className = 'mensaje' + (error ? ' error' : '');
@@ -415,11 +425,13 @@ calcularRendimientos(tanqueos);
 pintarKpis();
 pintarLista();
 pintarTablero();
+pintarAnalisis();
 const est = [...new Set(tanqueos.map(t => t.estacion).filter(Boolean))];
 $('estaciones').replaceChildren(...est.map(e => { const o = document.createElement('option'); o.value = e; return o; }));
 }
 function calcularRendimientos(lista) {
 let kmUltimoLleno = null, galonesAcum = 0;
+let apertura = null, parciales = [];
 for (const t of lista) {
 t.rendimiento = null;
 galonesAcum += Number(t.galones);
@@ -428,10 +440,13 @@ if (kmUltimoLleno !== null) {
 t.rendimiento = (t.kilometraje - kmUltimoLleno) / galonesAcum;
 t.kmTramo = t.kilometraje - kmUltimoLleno;
 t.galTramo = galonesAcum;
+t.origen = origenDelTramo(apertura, parciales, t);
 }
+apertura = t;
+parciales = [];
 kmUltimoLleno = t.kilometraje;
 galonesAcum = 0;
-}
+} else parciales.push(t);
 }
 }
 function rendimientoPromedio() {
@@ -505,11 +520,14 @@ pintarVencimiento('ind-soat', venceSoat(), docs.soat[0]?.aseguradora);
 pintarVencimiento('ind-rtm', venceRtm(), docs.tecnomecanica.find(r => r.resultado === 'Aprobada')?.cda);
 const { tramos, promedio } = rendimientoPromedio();
 $('g-rend').textContent = promedio ? promedio.toFixed(1) + ' km/gal' : 'Sin datos aún';
-$('rend-etiqueta').textContent = promedio ? 'Calculado' : 'Pendiente';
-$('rend-etiqueta').classList.toggle('ok', !!promedio);
+const consumo = consumoReciente(), auto = autonomia();
+$('rend-etiqueta').textContent = consumo?.alerta ? 'Gasta más' : promedio ? 'Calculado' : 'Pendiente';
+$('rend-etiqueta').classList.toggle('ok', !!promedio && !consumo?.alerta);
+$('rend-etiqueta').classList.toggle('warn', !!consumo?.alerta);
 $('ind-rend').classList.toggle('ok', !!promedio);
 $('rend-pie').textContent = promedio
-? 'Promedio de ' + plural(tramos.length, 'tramo') + ' de tanque lleno a tanque lleno.'
+? 'Promedio de ' + plural(tramos.length, 'tramo') + '. '
++ (!auto ? '' : auto.poca ? 'Tanquea pronto.' : `Tanquea antes de los ${km(auto.tanquearEn)} km.`)
 : faltaParaRendimiento() + ' para calcular tus km/galón.';
 $('btn-ir-tanqueo').classList.toggle('oculto', !!promedio);
 pintarMantenimientos();
@@ -684,6 +702,11 @@ if (!tanquee && !lave && valor === minimo) { msg.textContent = 'Ese kilometraje 
 if (tanquee && !(Number(fk.precio_galon.value) >= 1000 && Number(fk.precio_total.value) > 0)) {
 msg.textContent = 'Escribe el precio del galón y el total tanqueado.'; return;
 }
+const galones = Number(fk.precio_total.value) / Number(fk.precio_galon.value);
+const caben = moto.tanque_litros ? Number(moto.tanque_litros) / LITROS_GALON : null;
+if (tanquee && caben && galones > caben * 1.15) {
+msg.textContent = `Eso da ${num(galones)} galones y al tanque le caben ${num(caben)}. Revisa los valores.`; return;
+}
 if (tanquee && fk.aditivo.checked && !(Number(fk.aditivo_valor.value || 0) >= 0)) {
 msg.textContent = 'El valor del aditivo no puede ser negativo.'; return;
 }
@@ -705,6 +728,7 @@ estacion: fk.estacion.value.trim() || null,
 precio_galon: Number(fk.precio_galon.value),
 precio_total: Number(fk.precio_total.value),
 tanque_lleno: fk.tanque_lleno.checked,
+...(fk.recorrido.value ? { recorrido: fk.recorrido.value } : {}),
 aditivo: fk.aditivo.checked,
 aditivo_marca: fk.aditivo.checked ? (fk.aditivo_marca.value.trim() || null) : null,
 aditivo_valor: fk.aditivo.checked ? Number(fk.aditivo_valor.value || 0) : 0,
@@ -727,7 +751,325 @@ return;
 }
 popup.close();
 await cargarLecturas();
-cargarTanqueos();
+await cargarTanqueos();
+const nueva = tanqueos.at(-1);
+if (tanquee && nueva?.kilometraje === valor && nueva.fecha === fecha) mostrarResultado(nueva);
+});
+const LITROS_GALON = 3.785411784;
+const MIN_TRAMOS = 3;
+const CAIDA_ALERTA = 0.15;
+const RESERVA = 0.2;
+const AFECTAN_CONSUMO = ['Aceite', 'Filtro de aire', 'Bujía', 'Llantas', 'Kit de arrastre', 'Mantenimiento general'];
+const num = (n, d = 1) => n.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
+const signo = (n) => n > 0 ? '+' : n < 0 ? '−' : '';
+const porciento = (x) => signo(Math.round(x * 1000)) + num(Math.abs(x) * 100) + '\u00a0%';
+const pesosCambio = (n) => signo(Math.round(n)) + pesos(Math.abs(n));
+const mesCorto = (m) => fechaLocal(m + '-01').toLocaleDateString('es-CO', { month: 'short', year: 'numeric' });
+const claveBomba = (t) => (t.estacion ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+const nombreBomba = (clave) => tanqueos.findLast(t => claveBomba(t) === clave)?.estacion.trim() ?? clave;
+const tramosCompletos = () => tanqueos.filter(t => t.rendimiento);
+const rendDe = (tramos) => tramos.reduce((s, t) => s + t.kmTramo, 0) / tramos.reduce((s, t) => s + t.galTramo, 0);
+function origenDelTramo(apertura, parciales, cierre) {
+const cargas = [apertura, ...parciales];
+const unico = (f) => new Set(cargas.map(f)).size === 1 ? f(apertura) : null;
+return {
+tipo: unico(t => t.tipo_gasolina), bomba: unico(claveBomba),
+aditivo: cargas.some(t => t.aditivo), recorrido: cierre.recorrido ?? null,
+costo: parciales.reduce((s, t) => s + Number(t.precio_total), 0) + Number(cierre.galones) * Number(apertura.precio_galon),
+costoAditivo: cargas.reduce((s, t) => s + Number(t.aditivo_valor), 0),
+};
+}
+function agruparTramos(clave, conAditivo = false) {
+const grupos = new Map();
+for (const t of tramosCompletos()) {
+const k = clave(t.origen);
+if (!k) continue;
+const g = grupos.get(k) ?? { nombre: k, n: 0, km: 0, gal: 0, costo: 0 };
+g.n++; g.km += t.kmTramo; g.gal += t.galTramo;
+g.costo += t.origen.costo + (conAditivo ? t.origen.costoAditivo : 0);
+grupos.set(k, g);
+}
+return [...grupos.values()].map(g => ({ ...g, rend: g.km / g.gal, costoKm: g.costo / g.km }))
+.sort((a, b) => a.costoKm - b.costoKm);
+}
+function autonomia() {
+const { promedio } = rendimientoPromedio();
+const i = tanqueos.findLastIndex(t => t.tanque_lleno);
+if (!promedio || i < 0 || !moto?.tanque_litros) return null;
+const tope = Number(moto.tanque_litros) / LITROS_GALON;
+let gal = tope, desde = tanqueos[i].kilometraje;
+for (const t of tanqueos.slice(i + 1)) {
+gal = Math.min(tope, Math.max(0, gal - (t.kilometraje - desde) / promedio) + Number(t.galones));
+desde = t.kilometraje;
+}
+gal = Math.max(0, gal - (kmActual() - desde) / promedio);
+return { quedan: gal * promedio, tanquearEn: kmActual() + (gal - tope * RESERVA) * promedio,
+poca: gal <= tope * RESERVA, aproximado: i < tanqueos.length - 1 };
+}
+function consumoReciente() {
+const tramos = tramosCompletos(), ult = tramos.at(-1);
+const cambio = (t, antes) => {
+const iguales = antes.filter(x => t.origen.recorrido && x.origen.recorrido === t.origen.recorrido);
+const base = iguales.length >= MIN_TRAMOS ? iguales : antes;
+return base.length >= MIN_TRAMOS ? t.rendimiento / rendDe(base) - 1 : null;
+};
+if (!ult) return null;
+const dif = cambio(ult, tramos.slice(0, -1));
+if (dif === null) return null;
+const previo = cambio(tramos.at(-2), tramos.slice(0, -2));
+const alerta = dif <= -CAIDA_ALERTA;
+return { dif, alerta, seguidos: alerta && previo !== null && previo <= -CAIDA_ALERTA };
+}
+const textoAlerta = (c) => `El último tanque rindió ${num(-c.dif * 100, 0)}\u00a0% menos de lo normal. `
++ (c.seguidos ? 'Ya van dos seguidos: revisa' : 'Si se repite, revisa') + ' la presión de las llantas, el filtro de aire y la cadena.';
+function preciosPorMes(lista) {
+const meses = new Map();
+for (const t of lista) {
+const m = t.fecha.slice(0, 7);
+meses.set(m, [...(meses.get(m) ?? []), Number(t.precio_galon)]);
+}
+const filas = [...meses].sort(([a], [b]) => a.localeCompare(b))
+.map(([mes, p]) => ({ mes, precio: p.reduce((s, x) => s + x, 0) / p.length }));
+return filas.map((f, i) => i ? { ...f, cambio: f.precio - filas[i - 1].precio, cambioPct: f.precio / filas[i - 1].precio - 1 } : f);
+}
+let bombaElegida = null;
+const partirClave = (v) => { const i = v.lastIndexOf('|'); return { bomba: v.slice(0, i), tipo: v.slice(i + 1) }; };
+const tanqueosDe = (v) => {
+const { bomba, tipo } = partirClave(v);
+return tanqueos.filter(t => t.tipo_gasolina === tipo && (bomba === '*' || claveBomba(t) === bomba));
+};
+function fraseDePrecio(filas) {
+const ult = filas.at(-1), primero = filas[0];
+if (filas.length < 2) return `En ${mesCorto(ult.mes)} el galón está a ${pesos(ult.precio)}. Con una tanqueada de otro mes te digo cuánto cambió.`;
+const DANE = ' Compáralo con la inflación anual que publica el DANE.';
+const haceUnAnio = filas.find(f => f.mes === masMeses(ult.mes + '-01', -12).slice(0, 7));
+if (haceUnAnio) return `En un año pasó de ${pesos(haceUnAnio.precio)} a ${pesos(ult.precio)}: ${porciento(ult.precio / haceUnAnio.precio - 1)}.${DANE}`;
+const meses = mesesEntre(primero.mes + '-01', ult.mes + '-01');
+if (meses >= 6) return `A este ritmo cambiaría ${porciento((ult.precio / primero.precio) ** (12 / meses) - 1)} en un año.${DANE}`;
+const dif = Math.round(ult.cambio);
+return `${dif > 0 ? `Subió ${pesos(dif)}` : dif < 0 ? `Bajó ${pesos(-dif)}` : 'Sigue igual'} frente a ${mesCorto(filas.at(-2).mes)}. Desde 6 meses de datos lo comparo con la inflación.`;
+}
+function pintarPrecios() {
+$('an-precio').classList.toggle('oculto', !tanqueos.length);
+if (!tanqueos.length) return;
+const recientes = [...tanqueos].reverse();
+const opciones = [...new Set([...recientes.filter(claveBomba).map(t => claveBomba(t) + '|' + t.tipo_gasolina),
+...recientes.map(t => '*|' + t.tipo_gasolina)])];
+if (!opciones.includes(bombaElegida)) bombaElegida = opciones[0];
+$('an-bomba').replaceChildren(...opciones.map(v => {
+const { bomba, tipo } = partirClave(v);
+const o = crear('option', '', (bomba === '*' ? 'Todas las bombas' : nombreBomba(bomba)) + ' · ' + tipo);
+o.value = v;
+return o;
+}));
+$('an-bomba').value = bombaElegida;
+const filas = preciosPorMes(tanqueosDe(bombaElegida)), ult = filas.at(-1), primero = filas[0];
+const varios = filas.length > 1;
+$('an-p-ult').textContent = varios ? porciento(ult.cambioPct) : '–';
+$('an-p-ult-pie').textContent = varios ? `frente a ${mesCorto(filas.at(-2).mes)}` : 'frente al mes anterior';
+$('an-p-total').textContent = varios ? porciento(ult.precio / primero.precio - 1) : '–';
+$('an-p-total-pie').textContent = varios ? `desde ${mesCorto(primero.mes)}` : 'desde el primer mes';
+const media = filas.reduce((s, f) => s + f.precio, 0) / filas.length;
+const varianza = filas.reduce((s, f) => s + (f.precio - media) ** 2, 0) / filas.length;
+$('an-p-desv').textContent = filas.length >= 3 ? '±' + pesos(Math.sqrt(varianza)) : '–';
+$('an-p-nota').textContent = fraseDePrecio(filas);
+$('an-p-tabla').replaceChildren(tablaAnalisis(['Mes', 'Galón', 'Cambio'], filas.slice(-13).reverse().map(f => {
+const dif = Math.round(f.cambio ?? 0);
+const cambio = crear('span', dif > 0 ? 'sube' : dif < 0 ? 'baja' : '', f.cambio == null ? '–' : dif ? pesosCambio(dif) : 'Igual');
+if (dif) cambio.append(crear('small', '', porciento(f.cambioPct)));
+return [mesCorto(f.mes), pesos(f.precio), cambio];
+})));
+}
+$('an-bomba').addEventListener('change', (e) => { bombaElegida = e.target.value; pintarPrecios(); });
+function tablaAnalisis(titulos, filas) {
+const t = crear('table', 'an-tabla'), cabeza = crear('thead'), cuerpo = crear('tbody');
+const fila = (celdas, etiqueta) => {
+const tr = crear('tr');
+tr.append(...celdas.map(c => { const el = crear(etiqueta); el.append(c); return el; }));
+return tr;
+};
+cabeza.append(fila(titulos, 'th'));
+cuerpo.append(...filas.map(f => fila(f, 'td')));
+t.append(cabeza, cuerpo);
+return t;
+}
+function tarjetaAnalisis(titulo, ...contenido) {
+const d = crear('div', 'tarjeta');
+d.append(crear('h2', '', titulo), ...contenido);
+return d;
+}
+const notaAnalisis = (texto, alerta) => crear('p', 'ac-nota' + (alerta ? ' alerta' : ''), texto);
+const tablaGrupos = (grupos) => tablaAnalisis(['', 'Km/gal', 'Costo por km'], grupos.map(g => {
+const nombre = crear('span', '', g.nombre);
+nombre.append(crear('small', '', [g.detalle, plural(g.n, 'tanque')].filter(Boolean).join(' · ')));
+return [nombre, num(g.rend), pesos(g.costoKm)];
+}));
+const nombreGrupo = (g) => g.nombre + (g.tipo ? ` (${g.tipo.toLowerCase()})` : '');
+function pocosTanques(grupos) {
+const listos = grupos.filter(g => g.n >= MIN_TRAMOS).length;
+const faltan = grupos.filter(g => g.n < MIN_TRAMOS).sort((a, b) => b.n - a.n).slice(0, 2 - listos);
+return listos >= 2 ? null
+: `Todavía es pronto para concluir. Tanques que faltan: ${faltan.map(g => `${nombreGrupo(g)}, ${MIN_TRAMOS - g.n}`).join('; ')}.`;
+}
+function veredicto(grupos) {
+const pocos = pocosTanques(grupos);
+if (pocos) return pocos;
+const [a, b] = grupos.filter(g => g.n >= MIN_TRAMOS), dif = b.costoKm / a.costoKm - 1;
+return dif < 0.03 ? `${nombreGrupo(a)} y ${nombreGrupo(b)} te salen casi igual por km.`
+: `${nombreGrupo(a)} te sale mejor: ${pesos(b.costoKm - a.costoKm)} menos por km que ${nombreGrupo(b)}.`;
+}
+function tarjetaAutonomia() {
+const a = autonomia(), c = consumoReciente();
+if (!rendimientoPromedio().promedio) return `Cuántos km te quedan: ${faltaParaRendimiento().toLowerCase()}.`;
+const partes = a ? [
+crear('b', 'presu-valor', `~${km(a.quedan)} km`),
+crear('p', 'sub', (a.poca ? 'Según tu último kilometraje, ya vas en el último 20\u00a0% del tanque. Tanquea pronto.'
+: `Tanquea antes de que el odómetro marque ${km(a.tanquearEn)} km: ahí te queda el 20\u00a0% del tanque.`)
++ (a.aproximado ? ' Es más aproximado porque tu última tanqueada no fue a tanque lleno.' : '')),
+crear('p', 'sub', 'Es un cálculo con tu rendimiento promedio. Manda el indicador de la moto.'),
+] : [crear('p', 'sub', 'Escribe la capacidad del tanque en la pestaña Moto para saber cuántos km te quedan.')];
+partes.push(!c ? notaAnalisis('Con 4 tanques medidos te aviso si la moto empieza a gastar de más.')
+: notaAnalisis(c.alerta ? textoAlerta(c) : `Consumo normal: el último tanque rindió ${porciento(c.dif)} frente a lo habitual.`, c.alerta));
+return tarjetaAnalisis('Te quedan', ...partes);
+}
+function tarjetaProximoMes() {
+const { promedio } = rendimientoPromedio(), kmMes = kmMesPresupuesto(), ult = tanqueos.at(-1);
+if (!promedio) return `Gasolina del próximo mes: ${faltaParaRendimiento().toLowerCase()}.`;
+if (!kmMes.valor) return 'Gasolina del próximo mes: falta un mes de registros, o escribe tus km al mes en Presupuesto → Ajustes.';
+const galones = kmMes.valor / promedio, gasolina = galones * Number(ult.precio_galon);
+const presu = presuError ? null : calcularPresupuesto();
+const partes = [crear('b', 'presu-valor', pesos(gasolina)),
+crear('p', 'sub', `${num(galones)} galones de ${ult.tipo_gasolina.toLowerCase()} a ${pesos(ult.precio_galon)}, para ${km(kmMes.valor)} km (${kmMes.fuente}).`)];
+if (presu?.listas.length) partes.push(notaAnalisis(`Sumando el mantenimiento (${pesos(presu.total)}), aparta ${pesos(gasolina + presu.total)} al mes.`));
+return tarjetaAnalisis('Gasolina del próximo mes', ...partes);
+}
+function tarjetaTipos() {
+const ultimoDe = (tipo) => tanqueos.findLast(t => t.tipo_gasolina === tipo);
+const c = ultimoDe('Corriente'), e = ultimoDe('Extra');
+if (!c || !e) return `Corriente o extra: aún no has registrado ${!c ? 'corriente' : 'extra'}.`;
+const grupos = agruparTramos(o => o.tipo), corriente = grupos.find(g => g.nombre === 'Corriente');
+const mas = Number(e.precio_galon) / Number(c.precio_galon) - 1;
+const empate = mas <= 0 ? 'La extra no te está costando más que la corriente.'
+: `La extra cuesta ${num(mas * 100)}\u00a0% más. Para empatar tendría que rendir ${corriente ? num(corriente.rend * (1 + mas)) + ' km/gal' : 'ese mismo porcentaje de más'}.`;
+return tarjetaAnalisis('Corriente o extra', ...(grupos.length ? [tablaGrupos(grupos)] : []),
+notaAnalisis(grupos.length > 1 ? veredicto(grupos) : 'Falta medir un tanque completo de cada una.'), crear('p', 'sub', empate));
+}
+function tarjetaBombas() {
+const grupos = agruparTramos(o => o.bomba && o.tipo ? o.bomba + '|' + o.tipo : null).map(g => {
+const { bomba, tipo } = partirClave(g.nombre);
+return { ...g, nombre: nombreBomba(bomba), tipo, detalle: `${tipo}, último a ${pesos(tanqueosDe(g.nombre).at(-1).precio_galon)}` };
+});
+if (grupos.length < 2) return 'Qué bomba te conviene: necesito un tanque completo de dos bombas distintas, con su nombre.';
+return tarjetaAnalisis('Qué bomba te conviene', tablaGrupos(grupos), notaAnalisis(veredicto(grupos)));
+}
+function tarjetaCambioGasto() {
+const mesActual = hoy().slice(0, 7) + '-01';
+const m1 = masMeses(mesActual, -1).slice(0, 7), m0 = masMeses(mesActual, -2).slice(0, 7);
+const suma = (m) => tanqueos.filter(t => t.fecha.startsWith(m))
+.reduce((s, t) => ({ gasto: s.gasto + Number(t.precio_total), gal: s.gal + Number(t.galones) }), { gasto: 0, gal: 0 });
+const a = suma(m0), b = suma(m1);
+const primera = tanqueos.map(t => t.fecha).sort()[0] ?? '';
+if (!a.gal || !b.gal || primera > m0 + '-07') return 'Por qué cambió tu gasto: necesito dos meses seguidos completos.';
+const pa = a.gasto / a.gal, pb = b.gasto / b.gal, dif = b.gasto - a.gasto;
+return tarjetaAnalisis('Por qué cambió tu gasto',
+tablaAnalisis(['', mesCorto(m0), mesCorto(m1)], [
+['Gasto', pesos(a.gasto), pesos(b.gasto)], ['Galones', num(a.gal), num(b.gal)], ['Precio del galón', pesos(pa), pesos(pb)]]),
+notaAnalisis(Math.abs(dif) < 1 ? 'Gastaste lo mismo los dos meses.'
+: `Gastaste ${pesos(Math.abs(dif))} ${dif > 0 ? 'más' : 'menos'}: ${pesosCambio((pb - pa) * b.gal)} por el precio y ${pesosCambio((b.gal - a.gal) * pa)} por la cantidad de galones.`));
+}
+function tarjetaRecorrido() {
+const grupos = agruparTramos(o => o.recorrido).sort((a, b) => b.rend - a.rend);
+if (grupos.length < 2) return 'Ciudad o carretera: marca el recorrido cada vez que tanquees.';
+const listos = grupos.filter(g => g.n >= MIN_TRAMOS), mejor = listos[0], peor = listos.at(-1);
+return tarjetaAnalisis('Ciudad o carretera', tablaGrupos(grupos), notaAnalisis(pocosTanques(grupos)
+?? `En ${mejor.nombre.toLowerCase()} rindes ${num((mejor.rend / peor.rend - 1) * 100, 0)}\u00a0% más que en ${peor.nombre.toLowerCase()}.`));
+}
+function tarjetaAditivo() {
+const grupos = agruparTramos(o => o.aditivo ? 'Con aditivo' : 'Sin aditivo', true);
+if (grupos.length < 2) return 'Si sirve el aditivo: necesito tanques completos con y sin aditivo.';
+return tarjetaAnalisis('¿Sirve el aditivo?', tablaGrupos(grupos), notaAnalisis(veredicto(grupos)),
+crear('p', 'sub', 'El costo por km incluye lo que pagaste por el aditivo.'));
+}
+function tarjetaTaller() {
+const tramos = tramosCompletos(), visitas = new Map();
+for (const m of mants.filter(x => AFECTAN_CONSUMO.includes(x.tipo))) {
+const v = visitas.get(m.kilometraje) ?? { km: m.kilometraje, fecha: m.fecha, tipos: new Set() };
+v.tipos.add(m.tipo);
+visitas.set(m.kilometraje, v);
+}
+const filas = [...visitas.values()].sort((a, b) => b.km - a.km).map(v => ({ ...v,
+antes: tramos.filter(t => t.kilometraje <= v.km).slice(-3),
+despues: tramos.filter(t => t.kilometraje - t.kmTramo >= v.km).slice(0, 3),
+})).filter(v => v.antes.length >= 2 && v.despues.length >= 2).slice(0, 3);
+if (!filas.length) return 'Antes y después del taller: necesito 2 tanques completos a cada lado de un mantenimiento.';
+return tarjetaAnalisis('Antes y después del taller', tablaAnalisis(['', 'Antes', 'Después'], filas.map(v => {
+const a = rendDe(v.antes), d = rendDe(v.despues), nombre = crear('span', '', fechaLarga(v.fecha)), fin = crear('span', '', num(d));
+nombre.append(crear('small', '', [...v.tipos].join(', ')));
+fin.append(crear('small', '', porciento(d / a - 1)));
+return [nombre, num(a), fin];
+})), crear('p', 'sub', 'En km/gal. Si cambiaste varias piezas el mismo día, no se sabe cuál influyó.'));
+}
+function pintarAnalisis() {
+if (!moto) return;
+const simulado = simKm;
+simKm = null;
+const falta = [];
+const poner = (id, funciones) => {
+const r = funciones.map(f => f());
+$(id).replaceChildren(...r.filter(x => typeof x !== 'string'));
+falta.push(...r.filter(x => typeof x === 'string'));
+};
+poner('an-ahora', [tarjetaAutonomia, tarjetaProximoMes]);
+poner('an-comparar', [tarjetaTipos, tarjetaBombas, tarjetaCambioGasto, tarjetaRecorrido, tarjetaAditivo, tarjetaTaller]);
+simKm = simulado;
+pintarPrecios();
+$('an-caja-falta').classList.toggle('oculto', !falta.length);
+$('an-falta').replaceChildren(...falta.map(x => {
+const corte = x.indexOf(': '), li = crear('li');
+li.append(crear('b', '', x.slice(0, corte)), x.slice(corte));
+return li;
+}));
+}
+function elegirVistaTq(vista) {
+$('tq-historial').classList.toggle('oculto', vista !== 'historial');
+$('tq-analisis').classList.toggle('oculto', vista !== 'analisis');
+document.querySelectorAll('[data-vista-tq]').forEach(b => {
+b.classList.toggle('activo', b.dataset.vistaTq === vista);
+b.setAttribute('aria-pressed', String(b.dataset.vistaTq === vista));
+});
+}
+document.querySelectorAll('[data-vista-tq]').forEach(b => b.addEventListener('click', () => elegirVistaTq(b.dataset.vistaTq)));
+function mostrarResultado(t) {
+const lineas = [], antes = tramosCompletos().filter(x => x !== t);
+if (t.rendimiento) {
+const dif = antes.length ? t.rendimiento / rendDe(antes) - 1 : null;
+$('resultado-valor').textContent = num(t.rendimiento) + ' km/gal';
+lineas.push(notaAnalisis(`Recorriste ${km(t.kmTramo)} km y cada uno te costó ${pesos(t.origen.costo / t.kmTramo)}.`
++ (dif === null ? ' Es tu primer rendimiento medido.' : Math.abs(dif) < 0.005 ? ' Rindió igual que tu promedio.'
+: ` Rindió ${num(Math.abs(dif) * 100)}\u00a0% ${dif > 0 ? 'más' : 'menos'} que tu promedio.`)));
+const c = consumoReciente();
+if (c?.alerta) lineas.push(notaAnalisis(textoAlerta(c), true));
+} else {
+$('resultado-valor').textContent = num(Number(t.galones), 2) + ' gal';
+lineas.push(notaAnalisis(t.tanque_lleno ? 'Primer tanque lleno registrado. Con el próximo lleno calculo tu rendimiento.'
+: 'Tanqueada parcial: sus galones se suman al próximo tanque lleno.'));
+}
+const previa = claveBomba(t) && tanqueos.findLast(x => x !== t && claveBomba(x) === claveBomba(t) && x.tipo_gasolina === t.tipo_gasolina);
+if (previa) {
+const dif = Number(t.precio_galon) - Number(previa.precio_galon);
+lineas.push(notaAnalisis(dif ? `En esta bomba el galón ${dif > 0 ? 'subió' : 'bajó'} ${pesos(Math.abs(dif))} (${porciento(dif / Number(previa.precio_galon))}) desde el ${fechaLarga(previa.fecha)}.`
+: `En esta bomba el galón sigue igual que el ${fechaLarga(previa.fecha)}.`));
+}
+const a = autonomia();
+if (a && !a.poca) lineas.push(notaAnalisis(`Próxima tanqueada: antes de los ${km(a.tanquearEn)} km.`));
+$('resultado-lineas').replaceChildren(...lineas);
+$('popup-resultado').showModal();
+}
+document.querySelectorAll('[data-cerrar-resultado]').forEach(b => b.addEventListener('click', () => $('popup-resultado').close()));
+$('resultado-analisis').addEventListener('click', () => {
+$('popup-resultado').close();
+mostrar('tanqueos');
+elegirVistaTq('analisis');
 });
 const TARIFAS = {
 anio: 2026,

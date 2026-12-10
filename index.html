@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=8cd5cc37">
+<link rel="stylesheet" href="css/estilos.css?v=1553be20">
 </head>
 <body>
 <header class="cabecera">
@@ -134,6 +134,7 @@ Aire
 <div><label>Kilometraje al registrarla<input name="km_inicial" type="number" min="0" inputmode="numeric"></label></div>
 </div>
 <label>Fecha de compra<input name="fecha_compra" type="date"></label>
+<label id="campo-tanque">Capacidad del tanque (litros)<input name="tanque_litros" type="number" min="1" max="60" step="0.1" inputmode="decimal"></label>
 <div id="campo-companero">
 <label>Correo de quien comparte la moto contigo (opcional)
 <input name="correo_companero" type="email" placeholder="Debe tener ya su usuario creado"></label>
@@ -176,7 +177,32 @@ Aire
 <div class="kpi"><small>Último rendimiento</small><b id="k-ult">–</b><span id="p-ult"></span></div>
 </div>
 <datalist id="estaciones"></datalist>
-<div class="tarjeta">
+<div class="periodos cambio-vista" role="group" aria-label="Ver en Tanqueadas">
+<button type="button" data-vista-tq="historial" class="activo" aria-pressed="true">Historial</button>
+<button type="button" data-vista-tq="analisis" aria-pressed="false">Análisis</button>
+</div>
+<div id="tq-analisis" class="oculto">
+<div id="an-ahora"></div>
+<div class="tarjeta" id="an-precio">
+<h2>Precio del galón por mes</h2>
+<p class="sub">El mismo combustible en la misma bomba.</p>
+<label>Bomba<select id="an-bomba"></select></label>
+<div class="ac-datos">
+<div><b id="an-p-ult">–</b><small id="an-p-ult-pie"></small></div>
+<div><b id="an-p-total">–</b><small id="an-p-total-pie"></small></div>
+<div><b id="an-p-desv">–</b><small>alrededor del promedio</small></div>
+</div>
+<p class="ac-nota" id="an-p-nota"></p>
+<div id="an-p-tabla"></div>
+</div>
+<div id="an-comparar"></div>
+<div class="tarjeta" id="an-caja-falta">
+<h2>Faltan datos</h2>
+<p class="sub">Estos análisis aparecen solos cuando haya registros suficientes.</p>
+<ul class="an-falta" id="an-falta"></ul>
+</div>
+</div>
+<div class="tarjeta" id="tq-historial">
 <div class="tarjeta-cabeza">
 <h2>Historial</h2>
 <span class="contador" id="contador-tanqueos"></span>
@@ -628,7 +654,7 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 <div id="km-campos-tanqueo" class="oculto">
 <div class="fila">
 <div><label>Gasolina<select name="tipo_gasolina"><option>Corriente</option><option>Extra</option></select></label></div>
-<div><label>Estación (opcional)<input name="estacion" list="estaciones" maxlength="40"></label></div>
+<div><label>Estación (opcional)<input name="estacion" list="estaciones" maxlength="40" placeholder="Terpel Calle 80"></label></div>
 </div>
 <div class="fila">
 <div><label>Precio del galón ($)<input name="precio_galon" type="number" min="1000" inputmode="numeric"></label></div>
@@ -637,6 +663,12 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 <p class="galones"><span>Galones calculados</span><b><span id="km-galones">—</span> gal</b></p>
 <label class="opcion"><input name="tanque_lleno" type="checkbox" checked>
 <span><b>Tanque lleno</b><small>Necesario para calcular km/galón</small></span></label>
+<fieldset class="recorrido">
+<legend>¿Por dónde rodaste desde la última tanqueada? (opcional)</legend>
+<label><input type="radio" name="recorrido" value="Ciudad"><span>Ciudad</span></label>
+<label><input type="radio" name="recorrido" value="Carretera"><span>Carretera</span></label>
+<label><input type="radio" name="recorrido" value="Mixto"><span>Mixto</span></label>
+</fieldset>
 <label class="opcion"><input name="aditivo" type="checkbox">
 <span><b>Le apliqué aditivo</b><small>Marca este registro en el historial</small></span></label>
 <div class="fila oculto" id="km-campos-aditivo">
@@ -665,6 +697,18 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 <button type="submit" class="btn-amarillo" id="km-guardar">Guardar kilometraje</button>
 </div>
 </form>
+</dialog>
+<dialog id="popup-resultado" class="popup" aria-labelledby="resultado-titulo">
+<div class="popup-cabeza">
+<h2 id="resultado-titulo">Tanqueada guardada</h2>
+<button type="button" class="popup-cerrar" data-cerrar-resultado aria-label="Cerrar">×</button>
+</div>
+<b class="presu-valor" id="resultado-valor"></b>
+<div id="resultado-lineas"></div>
+<div class="popup-acciones">
+<button type="button" class="btn-gris" id="resultado-analisis">Ver análisis</button>
+<button type="button" class="btn-amarillo" data-cerrar-resultado>Listo</button>
+</div>
 </dialog>
 <dialog id="calendario" class="popup calendario" aria-label="Elegir fecha">
 <div class="cal-cabeza">
@@ -702,6 +746,6 @@ Lo que no hayas guardado se perderá.</p>
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=0f99fabe"></script>
+<script src="js/app.js?v=73dbb80d"></script>
 </body>
 </html>

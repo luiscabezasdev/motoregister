@@ -214,6 +214,27 @@ border:1px solid var(--borde); font-size:.85rem; font-weight:600; }
 .ac-nota { margin:14px 0 0; padding:10px 12px; border-radius:10px; background:var(--panel-2); font-size:.86rem; }
 .ac-nota:empty { display:none; }
 .ac-nota.alerta { background:rgba(255,107,94,.12); color:var(--error); }
+.an-tabla { width:100%; border-collapse:collapse; margin-top:14px; font-size:.88rem; }
+.an-tabla th { color:var(--suave); font-weight:600; font-size:.78rem; }
+.an-tabla th, .an-tabla td { padding:9px 0 9px 10px; text-align:right; vertical-align:top; border-bottom:1px solid var(--borde); }
+.an-tabla th:first-child, .an-tabla td:first-child { padding-left:0; text-align:left; overflow-wrap:anywhere; }
+.an-tabla td:not(:first-child) { font-family:var(--mono); font-weight:700; }
+.an-tabla small { display:block; color:var(--suave); font:500 .76rem var(--sans); }
+.an-tabla .sube { color:var(--error); }
+.an-tabla .baja { color:var(--verde); }
+.an-falta { margin:12px 0 0; padding-left:18px; color:var(--suave); font-size:.88rem; }
+.an-falta li { margin-top:6px; }
+.an-falta b { color:var(--texto); }
+#tq-analisis .ac-datos { margin-top:16px; }
+#tq-analisis .tarjeta + .tarjeta, #an-precio, #an-comparar, #an-caja-falta { margin-top:16px; }
+#an-ahora:empty, #an-comparar:empty { display:none; }
+.recorrido { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; padding:0; border:0; }
+.recorrido legend { padding:0; margin-bottom:8px; font-weight:600; font-size:.85rem; }
+.recorrido label { position:relative; flex:1; margin:0; }
+.recorrido input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.recorrido span { display:block; padding:11px 8px; text-align:center; border-radius:10px; border:1px solid var(--borde-2); background:var(--panel-2); }
+.recorrido input:checked + span { background:var(--amarillo); border-color:var(--amarillo); color:#16181d; }
+.recorrido input:focus-visible + span { outline:3px solid var(--amarillo); outline-offset:2px; }
 #pr-falta { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); margin:14px 0 0; }
 .presu-falta { padding:10px 14px; text-align:left; background:none; color:var(--texto); font-weight:600; font-size:.88rem;
 border:1px dashed var(--borde-2); }
