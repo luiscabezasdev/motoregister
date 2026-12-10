@@ -217,6 +217,7 @@ background:var(--panel-2); color:var(--texto); border:1px solid var(--borde); }
 .presu-info { flex:1; min-width:0; overflow-wrap:break-word; }
 .presu-fila small { display:block; color:var(--suave); font-size:.78rem; margin-top:2px; }
 .presu-fila small.toca { color:var(--amarillo); font-weight:700; }
+.presu-fila small.presu-repuesto, .presu-falta small.presu-repuesto { color:var(--texto); font-weight:600; }
 .presu-mes { flex:none; text-align:right; }
 .presu-mes b { font-family:var(--mono); }
 .otros { margin-bottom:20px; }

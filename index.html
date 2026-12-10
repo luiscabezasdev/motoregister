@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=eee8f7e0">
+<link rel="stylesheet" href="css/estilos.css?v=8298f20d">
 </head>
 <body>
 <header class="cabecera">
@@ -444,7 +444,7 @@ Es un recordatorio aparte: lo que ahorras no cuenta como gasto; el gasto es el p
 <label>Repuesto o servicio<select name="tipo" required></select></label>
 <label id="mant-campo-posicion" class="oculto">Posición<select name="posicion"></select></label>
 <div class="fila">
-<div><label>Marca (opcional)<input name="marca" maxlength="40"></label></div>
+<div><label>Marca (opcional)<input name="marca" list="marcas" maxlength="40"></label></div>
 <div><label>Referencia (opcional)<input name="referencia" maxlength="40"></label></div>
 </div>
 <div class="fila">
@@ -470,6 +470,7 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 </form>
 </dialog>
 <datalist id="talleres"></datalist>
+<datalist id="marcas"></datalist>
 <dialog id="popup-otro" class="popup" aria-labelledby="popup-otro-titulo">
 <form id="form-otro" novalidate>
 <div class="popup-cabeza">
@@ -498,6 +499,10 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 <button type="button" class="popup-cerrar" data-cerrar-pieza aria-label="Cerrar">×</button>
 </div>
 <p class="popup-sub" id="pieza-ayuda"></p>
+<div class="fila">
+<div><label>Marca<input name="marca" list="marcas" maxlength="40" autocomplete="off"></label></div>
+<div><label>Referencia<input name="referencia" maxlength="40" autocomplete="off"></label></div>
+</div>
 <label>Cuánto cuesta ($)<input name="costo" type="number" min="1" inputmode="numeric"></label>
 <p class="popup-ayuda" id="pieza-ultimo"></p>
 <div id="pieza-intervalo">
@@ -644,6 +649,6 @@ Lo que no hayas guardado se perderá.</p>
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=b54b7b44"></script>
+<script src="js/app.js?v=49de2935"></script>
 </body>
 </html>

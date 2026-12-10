@@ -319,7 +319,7 @@ for (const id of ['lista', 'estaciones', 'digitos', 'moto-nombre', 'moto-cc', 'm
 'gt-categorias', 'gt-lista', 'gt-contador', 'gt-ahorro', 'gt-ahorro-total', 'mant-resultado',
 'og-lista', 'og-mensualidad', 'og-lugares', 'tq-resumen',
 'pr-barra', 'pr-leyenda', 'pr-anio', 'pr-km', 'pr-falta', 'pr-falta-pie', 'pr-lista',
-'popup-pieza-titulo', 'pieza-ultimo', 'pieza-dura', 'ajustes-km']) {
+'popup-pieza-titulo', 'marcas', 'pieza-ultimo', 'pieza-dura', 'ajustes-km']) {
 $(id).replaceChildren();
 }
 for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
@@ -1366,6 +1366,11 @@ const AYUDA_PIEZA = {
 'Aceite de barras': 'El de la suspensión delantera.',
 'Mantenimiento general': 'El alistamiento antes de la tecnomecánica.',
 };
+const EJEMPLO_REFERENCIA = {
+'Aceite': 'Línea y viscosidad', 'Llantas · Delantera': 'Modelo y medida', 'Llantas · Trasera': 'Modelo y medida',
+'Kit de arrastre': 'Paso y dientes', 'Líquido de frenos': 'DOT 4, por ejemplo',
+};
+const nombreRepuesto = (x) => [x?.marca, x?.referencia].filter(Boolean).join(' ');
 async function cargarPresupuesto() {
 const [p, c] = await Promise.all([
 db.from('presupuesto_piezas').select('*').eq('moto_id', moto.id),
@@ -1397,6 +1402,8 @@ const historial = registrosPieza(pieza), ultimo = historial[0] ?? null;
 const pagado = historial.find(m => Number(m.costo) > 0);
 const usaCotizado = Boolean(p.costo) && (!pagado || p.cotizado_en >= pagado.fecha);
 const costo = usaCotizado ? Number(p.costo) : pagado ? Number(pagado.costo) : null;
+const vieja = Boolean(p.costo) && !usaCotizado;
+const repuesto = usaCotizado ? nombreRepuesto(p) : nombreRepuesto(pagado) || (vieja ? '' : nombreRepuesto(p));
 const aceite = intervaloAceite(), dura = duracionPromedio(historial);
 const cadaKm = pieza === 'Aceite' ? aceite?.km ?? null
 : p.cada_km ?? (p.cada_cambios && aceite?.km ? p.cada_cambios * aceite.km : null) ?? (p.cada_meses ? null : dura);
@@ -1418,7 +1425,7 @@ d.setDate(d.getDate() - 5);
 fecha = d.toLocaleDateString('en-CA');
 }
 const falta = [costo ? '' : 'precio', meses ? '' : 'cada cuánto'].filter(Boolean);
-return { pieza, costo, usaCotizado, costoFecha: usaCotizado ? p.cotizado_en : pagado?.fecha ?? null,
+return { pieza, costo, usaCotizado, repuesto, vieja, costoFecha: usaCotizado ? p.cotizado_en : pagado?.fecha ?? null,
 pagado, dura, proxKm, fecha, falta, mensual: falta.length ? 0 : costo / meses };
 }
 function calcularPresupuesto() {
@@ -1445,6 +1452,8 @@ $('pr-anio').textContent = r.listas.length
 : 'Completa el precio y el intervalo de una pieza para empezar.';
 $('pr-km').textContent = r.kmMes.valor ? `Con ${km(r.kmMes.valor)} km al mes, ${r.kmMes.fuente}.`
 : 'Escribe en Ajustes cuántos km ruedas al mes para usar los intervalos en km.';
+const marcas = [...new Set([...mants, ...Object.values(presuPiezas)].map(x => x.marca).filter(Boolean))].sort();
+$('marcas').replaceChildren(...marcas.map(x => { const o = crear('option'); o.value = x; return o; }));
 const orden = [...r.listas].sort((a, b) => b.mensual - a.mensual);
 const otras = orden.slice(4).reduce((s, f) => s + f.mensual, 0);
 const partes = [...orden.slice(0, 4).map((f, i) => [f.pieza, f.mensual, 'seg-' + i]),
@@ -1464,6 +1473,7 @@ $('pr-falta-pie').textContent = `El total todavía no incluye ${r.faltan.length 
 $('pr-falta').replaceChildren(...r.faltan.map(f => {
 const b = crear('button', 'presu-falta', f.pieza);
 b.type = 'button';
+if (f.repuesto) b.append(crear('small', 'presu-repuesto', f.repuesto));
 b.append(crear('small', '', 'Falta: ' + f.falta.join(' y ')));
 b.addEventListener('click', () => abrirPieza(f.pieza));
 return b;
@@ -1478,6 +1488,7 @@ const b = crear('button', 'presu-fila');
 b.type = 'button';
 const info = crear('span', 'presu-info');
 info.append(crear('b', '', f.pieza),
+...(f.repuesto ? [crear('small', 'presu-repuesto', f.repuesto)] : []),
 crear('small', toca ? 'toca' : '', cuando + (f.proxKm ? ` · ${km(f.proxKm)} km` : '')),
 crear('small', '', `${pesos(f.costo)} ${f.usaCotizado ? 'cotizado' : 'pagado'} el ${fechaLarga(f.costoFecha)}`));
 const valor = crear('span', 'presu-mes');
@@ -1506,8 +1517,11 @@ const p = presuPiezas[pieza] ?? {}, f = calcularPieza(pieza, kmMesPresupuesto().
 $('popup-pieza-titulo').textContent = pieza;
 $('pieza-ayuda').textContent = AYUDA_PIEZA[pieza] ?? 'El repuesto con mano de obra.';
 fpieza.costo.value = f.usaCotizado ? Number(p.costo) : '';
+for (const campo of ['marca', 'referencia']) fpieza[campo].value = f.vieja ? '' : p[campo] ?? '';
+fpieza.referencia.placeholder = EJEMPLO_REFERENCIA[pieza] ?? 'N.º de parte';
+const instalado = nombreRepuesto(f.pagado);
 $('pieza-ultimo').textContent = f.pagado
-? `Último pago: ${pesos(f.pagado.costo)} el ${fechaLarga(f.pagado.fecha)}. Si lo dejas vacío, uso ese.` : '';
+? `Último pago: ${instalado ? instalado + ', ' : ''}${pesos(f.pagado.costo)} el ${fechaLarga(f.pagado.fecha)}. Si dejas el precio vacío, uso ese.` : '';
 for (const campo of ['cada_km', 'cada_meses', 'cada_cambios']) fpieza[campo].value = p[campo] ?? '';
 $('pieza-intervalo').classList.toggle('oculto', pieza === 'Aceite');
 $('pieza-campo-cambios').classList.toggle('oculto', pieza !== 'Filtro de aire');
