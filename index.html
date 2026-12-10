@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=8298f20d">
+<link rel="stylesheet" href="css/estilos.css?v=8cd5cc37">
 </head>
 <body>
 <header class="cabecera">
@@ -230,7 +230,7 @@ aria-label="Buscar en el historial de mantenimiento" maxlength="60" autocomplete
 <div class="tarjeta presu-total">
 <div class="tarjeta-cabeza">
 <div>
-<p class="sub">Aparta al mes para mantenimiento</p>
+<p class="sub">Aparta al mes para mantenimiento <span class="etiqueta warn oculto" id="pr-simulando">Simulación</span></p>
 <b class="presu-valor" id="pr-total">–</b>
 </div>
 <button type="button" class="btn-gris btn-chico" id="btn-pr-ajustes">Ajustes</button>
@@ -239,6 +239,30 @@ aria-label="Buscar en el historial de mantenimiento" maxlength="60" autocomplete
 <div class="presu-leyenda" id="pr-leyenda"></div>
 <p class="sub" id="pr-anio"></p>
 <p class="sub" id="pr-km"></p>
+</div>
+<div class="tarjeta">
+<div class="tarjeta-cabeza">
+<div>
+<h2>Cambio de aceite</h2>
+<p class="sub" id="ac-precio"></p>
+</div>
+<button type="button" class="btn-amarillo btn-chico" id="btn-cotizar">Cotizar</button>
+</div>
+<div id="ac-simulador">
+<label for="ac-km">Cambiar cada <b class="ac-valor" id="ac-valor"></b></label>
+<input type="range" id="ac-km" class="ac-control" step="100">
+<div class="ac-datos">
+<div><b id="ac-meses">–</b><small>entre cambios</small></div>
+<div><b id="ac-cambios">–</b><small>cambios al año</small></div>
+<div><b id="ac-anual">–</b><small>al año</small></div>
+</div>
+</div>
+<p class="ac-nota" id="ac-nota" role="status"></p>
+<div class="popup-acciones oculto" id="ac-acciones">
+<button type="button" class="btn-gris" id="ac-volver">Volver</button>
+<button type="button" class="btn-amarillo" id="ac-usar">Usar</button>
+</div>
+<p class="mensaje" id="ac-msg"></p>
 </div>
 <div class="tarjeta" id="pr-caja-falta">
 <h2>Falta completar</h2>
@@ -505,7 +529,7 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 </div>
 <label>Cuánto cuesta ($)<input name="costo" type="number" min="1" inputmode="numeric"></label>
 <p class="popup-ayuda" id="pieza-ultimo"></p>
-<div id="pieza-intervalo">
+<div>
 <div class="fila">
 <div><label>Cada cuántos km<input name="cada_km" type="number" min="500" max="100000" inputmode="numeric"></label></div>
 <div><label>O cada cuántos meses<input name="cada_meses" type="number" min="1" max="120" inputmode="numeric"></label></div>
@@ -518,6 +542,35 @@ placeholder="Qué revisaron, qué encontraron, qué recomiendan hacer…"></text
 <div class="popup-acciones">
 <button type="button" class="btn-gris" data-cerrar-pieza>Cancelar</button>
 <button type="submit" class="btn-amarillo" id="pieza-guardar">Guardar</button>
+</div>
+</form>
+</dialog>
+<dialog id="popup-cotiza" class="popup" aria-labelledby="popup-cotiza-titulo">
+<form id="form-cotiza" novalidate>
+<div class="popup-cabeza">
+<h2 id="popup-cotiza-titulo">Cotizar el aceite</h2>
+<button type="button" class="popup-cerrar" data-cerrar-cotiza aria-label="Cerrar">×</button>
+</div>
+<p class="popup-sub" id="cotiza-ultimo"></p>
+<div class="fila">
+<div><label>Marca<input name="marca" list="marcas" maxlength="40" autocomplete="off"></label></div>
+<div><label>Referencia<input name="referencia" maxlength="40" autocomplete="off" placeholder="Línea y viscosidad"></label></div>
+</div>
+<div class="fila">
+<div><label>Precio por litro ($)<input name="precio_litro" type="number" min="1" inputmode="numeric"></label></div>
+<div><label>Litros que pagas<input name="litros" type="number" min="0.1" max="10" step="0.01" inputmode="decimal"></label></div>
+</div>
+<div class="fila">
+<div><label>Filtro de aceite ($)<input name="filtro" type="number" min="0" inputmode="numeric"></label></div>
+<div><label>Mano de obra ($)<input name="mano_obra" type="number" min="0" inputmode="numeric"></label></div>
+</div>
+<p class="popup-ayuda">Si solo venden botellas completas, escribe los litros que tienes que comprar.</p>
+<div class="galones"><span>Costo por cambio</span><b id="cotiza-total">–</b></div>
+<p class="popup-ayuda" id="cotiza-compara"></p>
+<p id="msg-cotiza" class="mensaje error"></p>
+<div class="popup-acciones">
+<button type="button" class="btn-gris" data-cerrar-cotiza>Cancelar</button>
+<button type="submit" class="btn-amarillo" id="cotiza-guardar">Guardar</button>
 </div>
 </form>
 </dialog>
@@ -649,6 +702,6 @@ Lo que no hayas guardado se perderá.</p>
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=49de2935"></script>
+<script src="js/app.js?v=0f99fabe"></script>
 </body>
 </html>

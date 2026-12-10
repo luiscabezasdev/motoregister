@@ -295,8 +295,9 @@ otros = [];
 presuPiezas = {};
 presuCfg = null;
 presuError = false;
-for (const p of ['popup-pieza', 'popup-ajustes']) if ($(p).open) $(p).close();
-for (const f of ['form-pieza', 'form-ajustes']) $(f).reset();
+simKm = null;
+for (const p of ['popup-pieza', 'popup-ajustes', 'popup-cotiza']) if ($(p).open) $(p).close();
+for (const f of ['form-pieza', 'form-ajustes', 'form-cotiza']) $(f).reset();
 elegirVistaMant('historial');
 if ($('popup-otro').open) $('popup-otro').close();
 $('form-otro').reset();
@@ -319,11 +320,13 @@ for (const id of ['lista', 'estaciones', 'digitos', 'moto-nombre', 'moto-cc', 'm
 'gt-categorias', 'gt-lista', 'gt-contador', 'gt-ahorro', 'gt-ahorro-total', 'mant-resultado',
 'og-lista', 'og-mensualidad', 'og-lugares', 'tq-resumen',
 'pr-barra', 'pr-leyenda', 'pr-anio', 'pr-km', 'pr-falta', 'pr-falta-pie', 'pr-lista',
-'popup-pieza-titulo', 'marcas', 'pieza-ultimo', 'pieza-dura', 'ajustes-km']) {
+'popup-pieza-titulo', 'marcas', 'pieza-ultimo', 'pieza-dura', 'ajustes-km',
+'ac-precio', 'ac-valor', 'ac-nota', 'ac-msg', 'cotiza-ultimo', 'cotiza-compara']) {
 $(id).replaceChildren();
 }
 for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
-'gt-total', 'gt-mes', 'gt-km', 'gt-costo-km', 'pr-total']) $(k).textContent = '–';
+'gt-total', 'gt-mes', 'gt-km', 'gt-costo-km', 'pr-total',
+'ac-meses', 'ac-cambios', 'ac-anual', 'cotiza-total']) $(k).textContent = '–';
 for (const id in paginas) delete paginas[id];
 elegirPeriodo('mes', false);
 $('gt-desde').value = $('gt-hasta').value = '';
@@ -1348,14 +1351,14 @@ const { error } = await db.from('aceite_config').upsert(fila);
 msg.className = 'mensaje' + (error ? ' error' : '');
 msg.textContent = error ? 'No se guardó: ' + errorAmable(error) : 'Aceite guardado ✔';
 if (error) return;
-aceiteCfg = fila;
+aceiteCfg = { ...aceiteCfg, ...fila };
+simKm = null;
 llenarFormAceite();
 pintarTablero();
 });
 const IMPREVISTOS_DEFECTO = 10;
 const PIEZAS = [...RUBROS_DURACION, 'Mantenimiento general'];
 const AYUDA_PIEZA = {
-'Aceite': 'Aceite, filtro y mano de obra. Cada cuánto se cambia lo decides en la pestaña Moto.',
 'Llantas · Delantera': 'La llanta con montaje y balanceo. Pregunta también cuántos km suele durar.',
 'Llantas · Trasera': 'La llanta con montaje y balanceo. Suele gastarse antes que la delantera.',
 'Kit de arrastre': 'Cadena, piñón y corona, con mano de obra.',
@@ -1367,7 +1370,7 @@ const AYUDA_PIEZA = {
 'Mantenimiento general': 'El alistamiento antes de la tecnomecánica.',
 };
 const EJEMPLO_REFERENCIA = {
-'Aceite': 'Línea y viscosidad', 'Llantas · Delantera': 'Modelo y medida', 'Llantas · Trasera': 'Modelo y medida',
+'Llantas · Delantera': 'Modelo y medida', 'Llantas · Trasera': 'Modelo y medida',
 'Kit de arrastre': 'Paso y dientes', 'Líquido de frenos': 'DOT 4, por ejemplo',
 };
 const nombreRepuesto = (x) => [x?.marca, x?.referencia].filter(Boolean).join(' ');
@@ -1404,12 +1407,11 @@ const usaCotizado = Boolean(p.costo) && (!pagado || p.cotizado_en >= pagado.fech
 const costo = usaCotizado ? Number(p.costo) : pagado ? Number(pagado.costo) : null;
 const vieja = Boolean(p.costo) && !usaCotizado;
 const repuesto = usaCotizado ? nombreRepuesto(p) : nombreRepuesto(pagado) || (vieja ? '' : nombreRepuesto(p));
-const aceite = intervaloAceite(), dura = duracionPromedio(historial);
+const aceite = intervaloPresupuesto(), dura = duracionPromedio(historial);
 const cadaKm = pieza === 'Aceite' ? aceite?.km ?? null
 : p.cada_km ?? (p.cada_cambios && aceite?.km ? p.cada_cambios * aceite.km : null) ?? (p.cada_meses ? null : dura);
 const cadaMeses = pieza === 'Aceite' ? aceite?.meses ?? null : p.cada_meses ?? null;
-const opciones = [cadaKm && kmMes ? cadaKm / kmMes : null, cadaMeses].filter(Boolean);
-const meses = opciones.length ? Math.min(...opciones) : null;
+const meses = mesesDeIntervalo(cadaKm, cadaMeses, kmMes);
 const proxKm = ultimo && cadaKm ? ultimo.kilometraje + cadaKm : null;
 const fechas = [];
 if (proxKm && kmMes) {
@@ -1446,6 +1448,7 @@ $('pr-anio').textContent = 'No se pudo cargar el presupuesto. Recarga la página
 return;
 }
 const r = calcularPresupuesto();
+pintarAceiteSimulado(r.kmMes.valor);
 $('pr-total').textContent = r.listas.length ? pesos(r.total) : '–';
 $('pr-anio').textContent = r.listas.length
 ? `${pesos(r.total * 12)} al año · incluye ${r.listas.length} de ${PIEZAS.length} piezas`
@@ -1498,7 +1501,124 @@ b.addEventListener('click', () => abrirPieza(f.pieza));
 return b;
 }) : [crear('p', 'vacio', 'Todavía no hay piezas completas.')]));
 }
+let simKm = null;
+const intervaloPresupuesto = () => simKm ? { km: simKm, meses: aceiteCfg?.pref_meses || null } : intervaloAceite();
+function mesesDeIntervalo(cadaKm, cadaMeses, kmMes) {
+const opciones = [cadaKm && kmMes ? cadaKm / kmMes : null, cadaMeses].filter(Boolean);
+return opciones.length ? Math.min(...opciones) : null;
+}
+const decimal = (n) => n.toFixed(1).replace('.', ',');
+function pintarAceiteSimulado(kmMes) {
+const actual = intervaloAceite(), iv = intervaloPresupuesto(), f = calcularPieza('Aceite', kmMes);
+$('ac-precio').textContent = f.costo
+? [f.repuesto, `${pesos(f.costo)} ${f.usaCotizado ? 'cotizado' : 'pagado'} el ${fechaLarga(f.costoFecha)}`].filter(Boolean).join(' · ')
+: 'Todavía no tiene precio. Toca «Cotizar».';
+$('ac-simulador').classList.toggle('oculto', !iv?.km);
+$('ac-acciones').classList.toggle('oculto', !simKm);
+$('pr-simulando').classList.toggle('oculto', !simKm);
+const nota = $('ac-nota');
+nota.className = 'ac-nota';
+if (!iv?.km) { nota.textContent = 'Para simular, escribe en la pestaña Moto cada cuántos km cambias el aceite.'; return; }
+const fabKm = aceiteCfg.fab_km, control = $('ac-km');
+control.min = Math.min(2000, actual.km);
+control.max = Math.max(7000, (fabKm ?? 0) + 2000, actual.km);
+control.value = iv.km;
+control.setAttribute('aria-valuetext', km(iv.km) + ' kilómetros');
+$('ac-valor').textContent = km(iv.km) + ' km';
+if (simKm) {
+$('ac-volver').textContent = `Volver a ${km(actual.km)}`;
+$('ac-usar').textContent = `Usar ${km(simKm)} km`;
+}
+const meses = mesesDeIntervalo(iv.km, iv.meses, kmMes);
+const anual = f.costo && meses ? f.costo * 12 / meses : null;
+$('ac-meses').textContent = meses ? decimal(meses) + (decimal(meses) === '1,0' ? ' mes' : ' meses') : '–';
+$('ac-cambios').textContent = meses ? decimal(12 / meses) : '–';
+$('ac-anual').textContent = anual ? pesos(anual) : '–';
+const mesesFab = fabKm ? mesesDeIntervalo(fabKm, aceiteCfg.fab_meses, kmMes) : null;
+const dif = anual && mesesFab ? (anual - f.costo * 12 / mesesFab) / 12 : null;
+if (fabKm && iv.km > fabKm) {
+nota.classList.add('alerta');
+nota.textContent = `Pasa los ${km(fabKm)} km del fabricante. Ahorrar aquí puede salir caro en el motor.`;
+} else if (fabKm && iv.km === fabKm) nota.textContent = 'Es el intervalo del fabricante.';
+else if (dif !== null && dif >= 1) nota.textContent = `Cambiarlo antes te cuesta ${pesos(dif)} más al mes que cada ${km(fabKm)} km, lo que dice el fabricante.`;
+else nota.textContent = fabKm ? `El fabricante recomienda cada ${km(fabKm)} km.` : '';
+}
+$('ac-km').addEventListener('input', (e) => {
+const v = Number(e.target.value);
+simKm = v === intervaloAceite()?.km ? null : v;
+$('ac-msg').textContent = '';
+pintarPresupuesto();
+});
+$('ac-volver').addEventListener('click', () => { simKm = null; pintarPresupuesto(); });
+$('ac-usar').addEventListener('click', async () => {
+const msg = $('ac-msg'), cambio = { pref_km: simKm, modo: 'Mi preferencia' };
+$('ac-usar').disabled = true;
+const { error } = await db.from('aceite_config').upsert({ moto_id: moto.id, ...cambio });
+$('ac-usar').disabled = false;
+msg.className = 'mensaje' + (error ? ' error' : '');
+if (error) { msg.textContent = 'No se guardó: ' + errorAmable(error); return; }
+aceiteCfg = { ...aceiteCfg, ...cambio };
+simKm = null;
+msg.textContent = 'Guardado ✔ La alerta del tablero también cambió.';
+llenarFormAceite();
+pintarTablero();
+});
+const fcotiza = $('form-cotiza');
+function totalCotizado(d) {
+if (!d.precio_litro || !d.litros) return null;
+return Math.round(d.precio_litro * d.litros + (d.filtro ?? 0) + (d.mano_obra ?? 0));
+}
+function pintarTotalCotizado() {
+const total = totalCotizado(leerFormulario(fcotiza));
+const { pagado } = calcularPieza('Aceite', null);
+$('cotiza-total').textContent = total ? pesos(total) : '–';
+const dif = total && pagado ? total - Number(pagado.costo) : 0;
+$('cotiza-compara').textContent = !total || !pagado ? ''
+: dif === 0 ? 'Cuesta lo mismo que tu último pago.'
+: `${pesos(Math.abs(dif))} ${dif < 0 ? 'más barato' : 'más caro'} que tu último pago.`;
+}
+fcotiza.addEventListener('input', pintarTotalCotizado);
+function abrirCotizador() {
+fcotiza.reset();
+$('msg-cotiza').textContent = '';
+const p = presuPiezas['Aceite'] ?? {}, f = calcularPieza('Aceite', null);
+for (const campo of ['precio_litro', 'litros', 'filtro', 'mano_obra']) fcotiza[campo].value = aceiteCfg?.[campo] ?? '';
+const marca = f.usaCotizado ? p : aceiteCfg ?? {};
+for (const campo of ['marca', 'referencia']) fcotiza[campo].value = marca[campo] ?? '';
+const instalado = nombreRepuesto(f.pagado);
+$('cotiza-ultimo').textContent = [
+f.usaCotizado ? `Cotización guardada: ${pesos(f.costo)}.` : '',
+f.pagado ? `Último pago: ${instalado ? instalado + ', ' : ''}${pesos(f.pagado.costo)} el ${fechaLarga(f.pagado.fecha)}${f.pagado.nota ? ` (${f.pagado.nota})` : ''}. Si borras los precios, uso ese.` : '',
+].filter(Boolean).join(' ');
+pintarTotalCotizado();
+$('popup-cotiza').showModal();
+}
+$('btn-cotizar').addEventListener('click', abrirCotizador);
+document.querySelectorAll('[data-cerrar-cotiza]').forEach(b => b.addEventListener('click', () => $('popup-cotiza').close()));
+fcotiza.addEventListener('submit', async (e) => {
+e.preventDefault();
+const msg = $('msg-cotiza');
+const { marca, referencia, ...partes } = leerFormulario(fcotiza);
+const total = totalCotizado(partes);
+const sinPrecio = !partes.precio_litro && !partes.filtro && !partes.mano_obra;
+if (!enteroOVacio(partes.precio_litro, 1, 9_999_999) || !enteroOVacio(partes.filtro, 0, 9_999_999) || !enteroOVacio(partes.mano_obra, 0, 9_999_999)) {
+msg.textContent = 'Escribe los precios sin puntos ni decimales. Ejemplo: 73900.'; return;
+}
+if (partes.litros != null && !(partes.litros >= 0.1 && partes.litros <= 10)) { msg.textContent = 'Los litros deben estar entre 0,1 y 10.'; return; }
+if (!total && !sinPrecio) { msg.textContent = 'Escribe el precio por litro y los litros.'; return; }
+$('cotiza-guardar').disabled = true;
+let { error } = await db.from('aceite_config').upsert({ moto_id: moto.id, ...partes });
+if (!error) ({ error } = await db.from('presupuesto_piezas').upsert({
+moto_id: moto.id, pieza: 'Aceite', marca, referencia, costo: total, cotizado_en: total ? hoy() : null }));
+$('cotiza-guardar').disabled = false;
+if (error) { msg.textContent = 'No se guardó: ' + errorAmable(error); return; }
+$('popup-cotiza').close();
+await Promise.all([cargarAceite(), cargarPresupuesto()]);
+pintarPresupuesto();
+});
 function elegirVistaMant(vista) {
+if (simKm) { simKm = null; pintarPresupuesto(); }
+$('ac-msg').textContent = '';
 $('mant-historial').classList.toggle('oculto', vista !== 'historial');
 $('mant-presupuesto').classList.toggle('oculto', vista !== 'presupuesto');
 document.querySelectorAll('[data-vista-mant]').forEach(b => {
@@ -1510,6 +1630,7 @@ document.querySelectorAll('[data-vista-mant]').forEach(b => b.addEventListener('
 const fpieza = $('form-pieza');
 let piezaAbierta = null;
 function abrirPieza(pieza) {
+if (pieza === 'Aceite') { abrirCotizador(); return; }
 piezaAbierta = pieza;
 fpieza.reset();
 $('msg-pieza').textContent = '';
@@ -1523,7 +1644,6 @@ const instalado = nombreRepuesto(f.pagado);
 $('pieza-ultimo').textContent = f.pagado
 ? `Último pago: ${instalado ? instalado + ', ' : ''}${pesos(f.pagado.costo)} el ${fechaLarga(f.pagado.fecha)}. Si dejas el precio vacío, uso ese.` : '';
 for (const campo of ['cada_km', 'cada_meses', 'cada_cambios']) fpieza[campo].value = p[campo] ?? '';
-$('pieza-intervalo').classList.toggle('oculto', pieza === 'Aceite');
 $('pieza-campo-cambios').classList.toggle('oculto', pieza !== 'Filtro de aire');
 $('pieza-dura').textContent = f.dura ? `Según tu historial te dura ${km(f.dura)} km. Si lo dejas vacío, uso ese dato.`
 : 'Si llenas varios, cuenta lo que llegue primero.';

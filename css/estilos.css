@@ -206,6 +206,14 @@ border:1px solid var(--borde); font-size:.85rem; font-weight:600; }
 .presu-leyenda b { color:var(--texto); font-family:var(--mono); }
 .seg-0 { background:var(--amarillo); } .seg-1 { background:#6aa9ff; } .seg-2 { background:var(--verde); }
 .seg-3 { background:#c79bff; } .seg-4 { background:#ff9d6b; } .seg-5 { background:#8b919b; }
+.ac-valor { color:var(--amarillo); font:800 1.35rem var(--mono); margin-left:4px; }
+.ac-control { height:44px; margin:0; padding:0; background:none; border:0; accent-color:var(--amarillo); cursor:pointer; }
+.ac-datos { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin-top:8px; }
+.ac-datos b { display:block; font:800 1.1rem var(--mono); overflow-wrap:break-word; }
+.ac-datos small { color:var(--suave); font-size:.78rem; }
+.ac-nota { margin:14px 0 0; padding:10px 12px; border-radius:10px; background:var(--panel-2); font-size:.86rem; }
+.ac-nota:empty { display:none; }
+.ac-nota.alerta { background:rgba(255,107,94,.12); color:var(--error); }
 #pr-falta { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); margin:14px 0 0; }
 .presu-falta { padding:10px 14px; text-align:left; background:none; color:var(--texto); font-weight:600; font-size:.88rem;
 border:1px dashed var(--borde-2); }
