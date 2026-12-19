@@ -192,6 +192,7 @@ border:1px solid var(--borde); font-size:.85rem; font-weight:600; }
 .resumen-periodo { margin:12px 0; color:var(--suave); font-size:.85rem; overflow-wrap:break-word; }
 .resumen-periodo b { color:var(--texto); font-family:var(--mono); }
 .resumen-periodo:empty { display:none; }
+.resumen-km { display:block; margin-top:4px; }
 .recordatorio { margin-bottom:20px; border-style:dashed; border-color:rgba(255,207,46,.45); }
 .recordatorio-total { color:var(--amarillo); font:800 1.3rem var(--mono); white-space:nowrap; }
 .recordatorio .cat-barra i { background:var(--verde); }

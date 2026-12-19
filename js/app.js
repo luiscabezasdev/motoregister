@@ -549,6 +549,14 @@ const partes = [crear('b', '', plural(visibles.length, 'tanqueada')), ' · ', cr
 if (galTramos) partes.push(' · rendimiento ', crear('b', '', (kmTramos / galTramos).toFixed(1).replace('.', ',') + ' km/gal'));
 return partes;
 }
+function kmDelHistorial(desde, hasta) {
+const l = lecturasDelPeriodo(desde, hasta), kms = l && l.fin.km - l.inicio.km;
+if (!kms) return [crear('span', 'resumen-km', 'Km recorridos: faltan lecturas del odómetro en este periodo.')];
+const linea = crear('span', 'resumen-km', 'Recorriste ');
+linea.append(crear('b', '', km(kms) + ' km'),
+`: de ${km(l.inicio.km)} (${fechaLarga(l.inicio.fecha)}) a ${km(l.fin.km)} (${fechaLarga(l.fin.fecha)}).`);
+return [linea];
+}
 function pintarLista() {
 const lista = $('lista');
 if (!tanqueos.length) {
@@ -566,7 +574,8 @@ const visibles = tanqueos.filter(t => (!desde || t.fecha >= desde) && t.fecha <=
 $('contador-tanqueos').textContent = periodoTq === 'todo'
 ? plural(tanqueos.length, 'registro') : `${visibles.length} de ${tanqueos.length}`;
 $('tq-resumen').replaceChildren(...(visibles.length
-? [...(desde ? [`Del ${fechaLarga(desde)} al ${fechaLarga(hasta)}: `] : []), ...resumenTanqueos(visibles)] : []));
+? [...(desde ? [`Del ${fechaLarga(desde)} al ${fechaLarga(hasta)}: `] : []), ...resumenTanqueos(visibles)] : []),
+...kmDelHistorial(desde, hasta));
 if (!visibles.length) {
 lista.replaceChildren(crear('p', 'vacio', 'No hay tanqueadas en este periodo.'));
 return;
@@ -2071,14 +2080,15 @@ return lista;
 }
 const CATEGORIAS = ['Gasolina', 'Mantenimiento', 'Lavadas', 'SOAT', 'Tecnomecánica', 'Impuesto',
 'Parqueadero mensual', 'Parqueadero ocasional', 'Aire'];
-function kmEnPeriodo(desde, hasta) {
-const regs = registrosKm().filter(r => r.fecha <= hasta);
-if (!regs.length) return null;
-const antes = desde ? regs.filter(r => r.fecha < desde) : [];
-const dentro = regs.filter(r => !desde || r.fecha >= desde);
+function lecturasDelPeriodo(desde, hasta) {
+const regs = registrosKm().filter(r => r.fecha <= hasta).sort((a, b) => a.km - b.km || a.fecha.localeCompare(b.fecha));
+const antes = regs.filter(r => desde && r.fecha < desde), dentro = regs.filter(r => !desde || r.fecha >= desde);
 if (!dentro.length) return null;
-const inicio = antes.length ? Math.max(...antes.map(r => r.km)) : Math.min(...dentro.map(r => r.km));
-return Math.max(0, Math.max(...regs.map(r => r.km)) - inicio);
+return { inicio: antes.at(-1) ?? dentro[0], fin: regs.at(-1) };
+}
+function kmEnPeriodo(desde, hasta) {
+const l = lecturasDelPeriodo(desde, hasta);
+return l && l.fin.km - l.inicio.km;
 }
 function pintarGastos() {
 if (!moto) return;
