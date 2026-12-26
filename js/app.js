@@ -1108,14 +1108,10 @@ desde = t.kilometraje;
 return falta;
 }
 function llenarSimulador() {
-const ult = tanqueos.at(-1), lectura = ultimoRegistro(), { tramos, promedio } = rendimientoPromedio();
-const recorridos = ult ? lectura.km - ult.kilometraje : null;
-$('sp-km').value = recorridos ?? '';
+const { tramos, promedio } = rendimientoPromedio();
+$('sp-km').value = kmActual() || '';
 $('sp-rend').value = promedio ? promedio.toFixed(1) : '';
 $('sp-objetivo').value = GAL_OBJETIVO;
-$('sp-base').textContent = !ult ? 'Aún no hay tanqueadas registradas: escribe los km que lleves.'
-: recorridos === 0 ? `No hay lecturas después de tu última tanqueada (${km(ult.kilometraje)} km, ${fechaLarga(ult.fecha)}). Usa «Actualizar kilometraje» o escribe los km.`
-: `${km(lectura.km)} (última lectura, ${fechaLarga(lectura.fecha)}) − ${km(ult.kilometraje)} (última tanqueada, ${fechaLarga(ult.fecha)}) = ${km(recorridos)} km.`;
 $('sp-origen').textContent = promedio
 ? `Tu promedio en ${plural(tramos.length, 'tramo')}; el último tanque rindió ${num(tramos.at(-1).rendimiento)}. Puedes probar otros valores.`
 : 'Aún no tengo tu promedio: escribe un rendimiento para probar.';
@@ -1125,18 +1121,29 @@ function pintarSimulador() {
 const leer = (id) => $(id).value === '' ? NaN : Number($(id).value);
 const ult = tanqueos.at(-1), rend = leer('sp-rend'), objetivo = leer('sp-objetivo');
 const faltaba = faltabaPorLlenar(rend);
-const r = calcularSimulacion(leer('sp-km'), rend, objetivo - faltaba);
+const tablero = leer('sp-km'), recorridos = ult ? tablero - ult.kilometraje : NaN;
+$('sp-base').textContent = !ult ? '' : recorridos >= 0
+? `${km(tablero)} − ${km(ult.kilometraje)} (última tanqueada, ${fechaLarga(ult.fecha)}) = ${km(recorridos)} km recorridos.`
+: `Tu última tanqueada fue a los ${km(ult.kilometraje)} km, el ${fechaLarga(ult.fecha)}.`;
+const r = calcularSimulacion(recorridos, rend, objetivo - faltaba);
 $('sp-resultado').classList.toggle('oculto', !r);
 const aviso = $('sp-aviso');
 aviso.className = 'ac-nota';
+if (!ult) { aviso.textContent = 'Registra tu primera tanqueada para poder hacer la resta.'; return; }
+if (recorridos < 0) {
+aviso.className = 'ac-nota alerta';
+aviso.textContent = `Es menor que tu última tanqueada (${km(ult.kilometraje)} km). Escribe el número completo del tablero.`;
+return;
+}
 if (!r && faltaba > 0 && objetivo > 0 && faltaba >= objetivo) {
 aviso.className = 'ac-nota alerta';
 aviso.textContent = `Ya toca: tu última tanqueada fue parcial y al tanque le seguían faltando unos ${num(faltaba)} gal.`;
 return;
 }
-if (!r) { aviso.textContent = 'Escribe los km, el rendimiento y los galones para ver el resultado.'; return; }
+if (!r) { aviso.textContent = 'Escribe lo que marca el tablero, el rendimiento y los galones para ver el resultado.'; return; }
 $('sp-resultado').className = 'sp-resultado ' + { 'Aún no': 'ok', 'Cerca': 'warn', 'Ya toca': 'bad' }[r.estado];
-$('sp-mensaje').textContent = r.estado;
+const faltan = Math.round(r.kmRestantes);
+$('sp-mensaje').textContent = r.estado + (faltan > 0 ? `: te faltan ${km(faltan)} km` : '');
 $('sp-pct').textContent = `${num(Math.floor(r.avance * 100), 0)}\u00a0% de la meta`;
 $('sp-barra').style.width = Math.min(100, r.avance * 100) + '%';
 $('sp-meta').textContent = km(r.metaKm);
@@ -1145,9 +1152,9 @@ $('sp-restan-pie').textContent = r.kmRestantes >= 0 ? 'km restantes' : 'km de m�
 const porLlenar = r.galGastados + faltaba;
 $('sp-gal').textContent = '~' + num(porLlenar);
 $('sp-detalle').textContent = [
-ult ? `Tanquea cuando el odómetro marque ${km(ult.kilometraje + r.metaKm)} km.` : '',
+`Tanquea cuando el odómetro marque ${km(ult.kilometraje + r.metaKm)} km.`,
 faltaba > 0 ? `La meta es más corta porque tu última tanqueada fue parcial: al tanque le faltaban unos ${num(faltaba)} gal.` : '',
-ult && porLlenar > 0 ? `Llenar ahora costaría cerca de ${pesos(porLlenar * Number(ult.precio_galon))}, con el galón a ${pesos(ult.precio_galon)}.` : '',
+porLlenar > 0 ? `Llenar ahora costaría cerca de ${pesos(porLlenar * Number(ult.precio_galon))}, con el galón a ${pesos(ult.precio_galon)}.` : '',
 ].filter(Boolean).join(' ');
 const caben = moto?.tanque_litros ? Number(moto.tanque_litros) / LITROS_GALON : null;
 const problema = caben && objetivo >= caben ? `Al tanque le caben ${num(caben)} gal: con esa meta te quedarías sin gasolina.`
