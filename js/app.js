@@ -296,6 +296,8 @@ otros = [];
 bombaElegida = null;
 if ($('popup-resultado').open) $('popup-resultado').close();
 elegirVistaTq('historial');
+$('simulador').open = false;
+for (const id of ['sp-km', 'sp-rend', 'sp-objetivo']) $(id).value = '';
 presuPiezas = {};
 presuCfg = null;
 presuError = false;
@@ -328,7 +330,8 @@ for (const id of ['lista', 'estaciones', 'digitos', 'moto-nombre', 'moto-cc', 'm
 'popup-pieza-titulo', 'marcas', 'pieza-ultimo', 'pieza-dura', 'ajustes-km',
 'ac-precio', 'ac-valor', 'ac-nota', 'ac-msg', 'cotiza-ultimo', 'cotiza-compara',
 'an-ahora', 'an-comparar', 'an-falta', 'an-bomba', 'an-p-ult-pie', 'an-p-total-pie', 'an-p-nota', 'an-p-tabla',
-'resultado-valor', 'resultado-lineas']) {
+'resultado-valor', 'resultado-lineas',
+'sp-base', 'sp-origen', 'sp-mensaje', 'sp-pct', 'sp-meta', 'sp-restan', 'sp-gal', 'sp-detalle', 'sp-aviso']) {
 $(id).replaceChildren();
 }
 for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
@@ -430,6 +433,7 @@ pintarKpis();
 pintarLista();
 pintarTablero();
 pintarAnalisis();
+llenarSimulador();
 const est = [...new Set(tanqueos.map(t => t.estacion).filter(Boolean))];
 $('estaciones').replaceChildren(...est.map(e => { const o = document.createElement('option'); o.value = e; return o; }));
 }
@@ -1044,7 +1048,7 @@ return li;
 }));
 }
 function elegirVistaTq(vista) {
-$('tq-historial').classList.toggle('oculto', vista !== 'historial');
+for (const id of ['tq-historial', 'simulador']) $(id).classList.toggle('oculto', vista !== 'historial');
 $('tq-analisis').classList.toggle('oculto', vista !== 'analisis');
 document.querySelectorAll('[data-vista-tq]').forEach(b => {
 b.classList.toggle('activo', b.dataset.vistaTq === vista);
@@ -1084,6 +1088,64 @@ $('popup-resultado').close();
 mostrar('tanqueos');
 elegirVistaTq('analisis');
 });
+const GAL_OBJETIVO = 2.4;
+const SP_CERCA = 0.8;
+function calcularSimulacion(kmActuales, rendBase, galObjetivo = GAL_OBJETIVO) {
+if (!(kmActuales >= 0) || !(rendBase > 0) || !(galObjetivo > 0)) return null;
+const metaKm = rendBase * galObjetivo;
+const avance = kmActuales / metaKm;
+return { metaKm, kmRestantes: metaKm - kmActuales, avance, galGastados: kmActuales / rendBase,
+estado: avance >= 1 ? 'Ya toca' : avance >= SP_CERCA ? 'Cerca' : 'Aún no' };
+}
+function baseSimulador() {
+const i = tanqueos.findLastIndex(t => t.tanque_lleno);
+return { lleno: tanqueos[i] ?? null,
+galParciales: i < 0 ? 0 : tanqueos.slice(i + 1).reduce((s, t) => s + Number(t.galones), 0) };
+}
+function llenarSimulador() {
+const { lleno, galParciales } = baseSimulador(), { tramos, promedio } = rendimientoPromedio();
+$('sp-km').value = lleno ? Math.max(0, kmActual() - lleno.kilometraje) : '';
+$('sp-rend').value = promedio ? promedio.toFixed(1) : '';
+$('sp-objetivo').value = GAL_OBJETIVO;
+$('sp-base').textContent = lleno
+? `Último lleno: ${fechaLarga(lleno.fecha)}, a los ${km(lleno.kilometraje)} km.`
++ (galParciales ? ` Después echaste ${num(galParciales, 2)} gal sin llenar: ya están sumados a la meta.` : '')
+: 'Aún no hay un tanque lleno registrado: escribe los km que lleves.';
+$('sp-origen').textContent = promedio
+? `Tu promedio en ${plural(tramos.length, 'tramo')}; el último tanque rindió ${num(tramos.at(-1).rendimiento)}. Puedes probar otros valores.`
+: 'Aún no tengo tu promedio: escribe un rendimiento para probar.';
+pintarSimulador();
+}
+function pintarSimulador() {
+const leer = (id) => $(id).value === '' ? NaN : Number($(id).value);
+const { lleno, galParciales } = baseSimulador(), rend = leer('sp-rend'), objetivo = leer('sp-objetivo');
+const r = calcularSimulacion(leer('sp-km'), rend, objetivo + galParciales);
+$('sp-resultado').classList.toggle('oculto', !r);
+const aviso = $('sp-aviso');
+aviso.className = 'ac-nota';
+if (!r) { aviso.textContent = 'Escribe los km, el rendimiento y los galones para ver el resultado.'; return; }
+$('sp-resultado').className = 'sp-resultado ' + { 'Aún no': 'ok', 'Cerca': 'warn', 'Ya toca': 'bad' }[r.estado];
+$('sp-mensaje').textContent = r.estado;
+$('sp-pct').textContent = `${num(Math.floor(r.avance * 100), 0)}\u00a0% de la meta`;
+$('sp-barra').style.width = Math.min(100, r.avance * 100) + '%';
+$('sp-meta').textContent = km(r.metaKm);
+$('sp-restan').textContent = km(Math.abs(r.kmRestantes));
+$('sp-restan-pie').textContent = r.kmRestantes >= 0 ? 'km restantes' : 'km de más';
+$('sp-gal').textContent = '~' + num(r.galGastados);
+const porLlenar = Math.max(0, r.galGastados - galParciales), ult = tanqueos.at(-1);
+$('sp-detalle').textContent = [
+lleno ? `Tanquea cuando el odómetro marque ${km(lleno.kilometraje + r.metaKm)} km.` : '',
+ult && porLlenar > 0 ? `Llenar ahora costaría cerca de ${pesos(porLlenar * Number(ult.precio_galon))}, con el galón a ${pesos(ult.precio_galon)}.` : '',
+].filter(Boolean).join(' ');
+const caben = moto?.tanque_litros ? Number(moto.tanque_litros) / LITROS_GALON : null;
+const problema = caben && objetivo >= caben ? `Al tanque le caben ${num(caben)} gal: con esa meta te quedarías sin gasolina.`
+: caben && porLlenar >= caben ? `Con esos km ya se habría gastado todo el tanque (${num(caben)} gal). Revisa los km o el rendimiento.` : '';
+aviso.textContent = problema || 'Es una estimación. Manda el indicador de la moto.';
+aviso.classList.toggle('alerta', Boolean(problema));
+}
+for (const id of ['sp-km', 'sp-rend', 'sp-objetivo']) $(id).addEventListener('input', pintarSimulador);
+$('sp-restablecer').addEventListener('click', llenarSimulador);
+$('simulador').addEventListener('toggle', () => { if ($('simulador').open && moto) llenarSimulador(); });
 const TARIFAS = {
 anio: 2026,
 soat: (cc) => !cc ? null : cc < 100 ? 256200 : cc <= 200 ? 343300 : 761400,

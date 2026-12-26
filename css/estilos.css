@@ -240,6 +240,20 @@ border-bottom:1px solid var(--borde); font-size:.95rem; font-weight:700; }
 #tq-analisis .ac-datos { margin-top:16px; }
 #tq-analisis .tarjeta + .tarjeta, #an-precio, #an-comparar, #an-caja-falta { margin-top:16px; }
 #an-ahora:empty, #an-comparar:empty { display:none; }
+.simulador { margin-bottom:16px; border-style:dashed; border-color:var(--borde-2); }
+.simulador summary { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; cursor:pointer; font-weight:700; list-style:none;
+position:relative; padding-right:24px; }
+.simulador summary::-webkit-details-marker { display:none; }
+.simulador summary::after { content:'▾'; position:absolute; right:0; top:0; color:var(--amarillo); }
+.simulador[open] summary::after { content:'▴'; }
+.simulador summary:focus-visible { outline:3px solid var(--amarillo); outline-offset:4px; border-radius:6px; }
+.sp-resultado { --semaforo:var(--verde); margin-top:16px; }
+.sp-resultado.warn { --semaforo:var(--amarillo); }
+.sp-resultado.bad { --semaforo:var(--error); }
+.sp-estado { display:flex; justify-content:space-between; align-items:baseline; gap:12px; color:var(--suave); font-size:.85rem; }
+.sp-estado b { color:var(--semaforo); font-size:1.5rem; }
+.sp-barra { height:10px; margin:8px 0 14px; border-radius:5px; overflow:hidden; background:var(--borde-2); }
+.sp-barra i { display:block; height:100%; background:var(--semaforo); }
 .recorrido { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; padding:0; border:0; }
 .recorrido legend { padding:0; margin-bottom:8px; font-weight:600; font-size:.85rem; }
 .recorrido label { position:relative; flex:1; margin:0; }

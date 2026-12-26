@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=20928e58">
+<link rel="stylesheet" href="css/estilos.css?v=4ffbd151">
 </head>
 <body>
 <header class="cabecera">
@@ -202,6 +202,29 @@ Aire
 <ul class="an-falta" id="an-falta"></ul>
 </div>
 </div>
+<details class="tarjeta simulador" id="simulador">
+<summary><span>¿Ya toca tanquear?</span><span class="etiqueta">Simulador (no se guarda)</span></summary>
+<label>Km recorridos desde el último tanque lleno
+<input id="sp-km" type="number" min="0" max="2000" step="1" inputmode="numeric"></label>
+<p class="sub" id="sp-base"></p>
+<div id="sp-resultado" class="sp-resultado" role="status">
+<div class="sp-estado"><b id="sp-mensaje"></b><span id="sp-pct"></span></div>
+<div class="sp-barra"><i id="sp-barra"></i></div>
+<div class="ac-datos">
+<div><b id="sp-meta">–</b><small>meta de km</small></div>
+<div><b id="sp-restan">–</b><small id="sp-restan-pie">km restantes</small></div>
+<div><b id="sp-gal">–</b><small>gal gastados</small></div>
+</div>
+<p class="sub" id="sp-detalle"></p>
+</div>
+<p class="ac-nota" id="sp-aviso"></p>
+<div class="fila">
+<div><label>Rendimiento (km/gal)<input id="sp-rend" type="number" min="1" max="400" step="0.1" inputmode="decimal"></label></div>
+<div><label>Tanquear al gastar (gal)<input id="sp-objetivo" type="number" min="0.1" max="15" step="0.1" inputmode="decimal"></label></div>
+</div>
+<p class="sub" id="sp-origen"></p>
+<button type="button" class="enlace" id="sp-restablecer">Volver a mis datos</button>
+</details>
 <div class="tarjeta" id="tq-historial">
 <div class="tarjeta-cabeza">
 <h2>Historial</h2>
@@ -774,6 +797,6 @@ Lo que no hayas guardado se perderá.</p>
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=a7b37ab7"></script>
+<script src="js/app.js?v=d2dcf9b4"></script>
 </body>
 </html>
