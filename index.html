@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=bcbe34ee">
+<link rel="stylesheet" href="css/estilos.css?v=20928e58">
 </head>
 <body>
 <header class="cabecera">
@@ -303,6 +303,33 @@ aria-label="Buscar en el historial de mantenimiento" maxlength="60" autocomplete
 </div>
 </section>
 <section id="vista-gastos" class="oculto">
+<div class="periodos cambio-vista" role="group" aria-label="Ver en Gastos">
+<button type="button" data-vista-gt="periodo" class="activo" aria-pressed="true">Por periodo</button>
+<button type="button" data-vista-gt="meses" aria-pressed="false">Mes a mes</button>
+</div>
+<div id="gt-meses" class="gastos oculto">
+<div class="tarjeta">
+<div class="mes-nav">
+<button type="button" class="btn-pagina" id="gm-antes" aria-label="Mes anterior">‹</button>
+<h2 id="gm-mes" aria-live="polite"></h2>
+<button type="button" class="btn-pagina" id="gm-despues" aria-label="Mes siguiente">›</button>
+</div>
+<b class="presu-valor" id="gm-total">–</b>
+<p class="sub" id="gm-pie"></p>
+<div id="gm-grupos"></div>
+<button type="button" class="enlace" id="gm-ver">Ver los movimientos de este mes</button>
+</div>
+<div class="tarjeta">
+<h2>Para tu presupuesto</h2>
+<div class="ac-datos mes-datos">
+<div><small>Un mes normal</small><b id="gm-normal">–</b><small id="gm-normal-pie"></small></div>
+<div><small>De vez en cuando</small><b id="gm-ocasional">–</b><small>en los últimos 12 meses</small></div>
+</div>
+<p class="ac-nota">Usa «Un mes normal» como gasto fijo. Lo de vez en cuando (taller y documentos) no llega todos los meses: apártalo poco a poco.</p>
+<div id="gm-tabla"></div>
+</div>
+</div>
+<div id="gt-periodo">
 <div class="tarjeta tarjeta-periodo">
 <div class="tarjeta-cabeza">
 <div>
@@ -362,6 +389,7 @@ aria-label="Buscar en el historial de mantenimiento" maxlength="60" autocomplete
 <span class="contador" id="gt-contador"></span>
 </div>
 <div id="gt-lista" class="movimientos"></div>
+</div>
 </div>
 </div>
 </section>
@@ -746,6 +774,6 @@ Lo que no hayas guardado se perderá.</p>
 integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
 crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="js/config.js?v=52d1a7f1"></script>
-<script src="js/app.js?v=a401b3b5"></script>
+<script src="js/app.js?v=a7b37ab7"></script>
 </body>
 </html>

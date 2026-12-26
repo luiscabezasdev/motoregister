@@ -322,6 +322,7 @@ for (const id of ['lista', 'estaciones', 'digitos', 'moto-nombre', 'moto-cc', 'm
 'lista-mant', 'duraciones', 'talleres', 'm-anio-pie', 'm-aceite-pie', 'm-lav-pie', 'msg-aceite',
 'gt-rango', 'gt-total-pie', 'gt-mes-pie', 'gt-km-pie', 'gt-costo-km-pie',
 'gt-categorias', 'gt-lista', 'gt-contador', 'gt-ahorro', 'gt-ahorro-total', 'mant-resultado',
+'gm-mes', 'gm-pie', 'gm-grupos', 'gm-normal-pie', 'gm-tabla',
 'og-lista', 'og-mensualidad', 'og-lugares', 'tq-resumen',
 'pr-barra', 'pr-leyenda', 'pr-anio', 'pr-km', 'pr-falta', 'pr-falta-pie', 'pr-lista',
 'popup-pieza-titulo', 'marcas', 'pieza-ultimo', 'pieza-dura', 'ajustes-km',
@@ -332,9 +333,12 @@ $(id).replaceChildren();
 }
 for (const k of ['k-gasto', 'k-rend', 'k-km', 'k-ult', 'm-anio', 'm-aceite', 'm-lav',
 'gt-total', 'gt-mes', 'gt-km', 'gt-costo-km', 'pr-total',
+'gm-total', 'gm-normal', 'gm-ocasional',
 'ac-meses', 'ac-cambios', 'ac-anual', 'cotiza-total',
 'an-p-ult', 'an-p-total', 'an-p-desv']) $(k).textContent = '–';
 for (const id in paginas) delete paginas[id];
+mesGt = null;
+elegirVistaGt('periodo');
 elegirPeriodo('mes', false);
 $('gt-desde').value = $('gt-hasta').value = '';
 elegirPeriodoTq('todo', false);
@@ -2090,8 +2094,20 @@ function kmEnPeriodo(desde, hasta) {
 const l = lecturasDelPeriodo(desde, hasta);
 return l && l.fin.km - l.inicio.km;
 }
+function filaCategoria(texto, nota, valor, parte) {
+const fila = crear('div', 'categoria');
+const nombre = crear('span', '', texto + ' ');
+nombre.append(crear('small', '', nota));
+const barra = crear('div', 'cat-barra');
+const relleno = crear('i');
+relleno.style.width = (parte * 100) + '%';
+barra.append(relleno);
+fila.append(nombre, crear('b', '', pesos(valor)), barra);
+return fila;
+}
 function pintarGastos() {
 if (!moto) return;
+pintarMeses();
 let { desde, hasta } = rangoGastos();
 if (desde && desde > hasta) {
 $('gt-rango').textContent = 'La fecha «desde» debe ser anterior a «hasta».';
@@ -2117,17 +2133,9 @@ $('gt-costo-km-pie').textContent = kms && total ? 'Todos los gastos ÷ km' : 'Ne
 const porCat = CATEGORIAS.map(c => ({ c, valor: delPeriodo.filter(g => g.categoria === c).reduce((s, g) => s + g.valor, 0) }))
 .filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor);
 const mayor = porCat[0]?.valor ?? 1;
-$('gt-categorias').replaceChildren(...(porCat.length ? porCat.map(x => {
-const fila = crear('div', 'categoria');
-const nombre = crear('span', '', x.c + ' ');
-nombre.append(crear('small', '', Math.round(x.valor / total * 100) + ' %'));
-const barra = crear('div', 'cat-barra');
-const relleno = crear('i');
-relleno.style.width = (x.valor / mayor * 100) + '%';
-barra.append(relleno);
-fila.append(nombre, crear('b', '', pesos(x.valor)), barra);
-return fila;
-}) : [crear('p', 'vacio', 'Sin gastos en este periodo.')]));
+$('gt-categorias').replaceChildren(...(porCat.length
+? porCat.map(x => filaCategoria(x.c, Math.round(x.valor / total * 100) + ' %', x.valor, x.valor / mayor))
+: [crear('p', 'vacio', 'Sin gastos en este periodo.')]));
 $('gt-contador').textContent = delPeriodo.length ? plural(delPeriodo.length, 'registro') : '';
 paginar('gt-lista', (delPeriodo.length ? delPeriodo.map(g => {
 const fila = crear('div', 'movimiento');
@@ -2155,6 +2163,100 @@ document.querySelectorAll('[data-periodo]').forEach(b => b.addEventListener('cli
 $('gt-desde').addEventListener('change', () => { aPrimeraPagina('gt-lista'); pintarGastos(); });
 $('gt-hasta').addEventListener('change', () => { aPrimeraPagina('gt-lista'); pintarGastos(); });
 $('gt-hasta').max = $('gt-desde').max = hoy();
+const CADA_MES = ['Gasolina', 'Lavadas', 'Parqueadero mensual', 'Parqueadero ocasional', 'Aire'];
+let mesGt = null;
+const sumaValor = (gastos) => gastos.reduce((s, g) => s + g.valor, 0);
+const nombreMes = (m) => MESES[Number(m.slice(5)) - 1] + ' de ' + m.slice(0, 4);
+const sumarMes = (m, n) => masMeses(m + '-01', n).slice(0, 7);
+function gastosPorMes() {
+const h = hoy();
+const meses = new Map([[h.slice(0, 7), []]]);
+for (const g of movimientos()) {
+if (g.fecha > h) continue;
+const m = g.fecha.slice(0, 7);
+if (!meses.has(m)) meses.set(m, []);
+meses.get(m).push(g);
+}
+return [...meses].sort(([a], [b]) => a.localeCompare(b)).map(([mes, gastos]) => {
+const total = sumaValor(gastos), cada = sumaValor(gastos.filter(g => CADA_MES.includes(g.categoria)));
+return { mes, gastos, cada, ocasional: total - cada, total };
+});
+}
+function mesNormal(meses) {
+const primera = tanqueos.map(t => t.fecha).sort()[0], actual = hoy().slice(0, 7);
+if (!primera) return { n: 0, desde: null };
+let desde = primera.slice(8) <= '07' ? primera.slice(0, 7) : sumarMes(primera.slice(0, 7), 1);
+if (desde >= actual) return { n: 0, desde };
+if (desde < sumarMes(actual, -12)) desde = sumarMes(actual, -12);
+const n = mesesEntre(desde + '-01', actual + '-01');
+return { n, desde, valor: meses.filter(m => m.mes >= desde && m.mes < actual).reduce((s, m) => s + m.cada, 0) / n };
+}
+function pintarMeses() {
+const meses = gastosPorMes(), actual = hoy().slice(0, 7);
+let i = meses.findIndex(m => m.mes === mesGt);
+if (i < 0) i = meses.length - 1;
+const v = meses[i];
+$('gm-mes').textContent = nombreMes(v.mes);
+$('gm-antes').disabled = i === 0;
+$('gm-despues').disabled = i === meses.length - 1;
+$('gm-antes').onclick = () => elegirMes(meses[i - 1].mes);
+$('gm-despues').onclick = () => elegirMes(meses[i + 1].mes);
+$('gm-ver').onclick = () => verMovimientosDe(v.mes);
+$('gm-total').textContent = pesos(v.total);
+$('gm-pie').textContent = plural(v.gastos.length, 'movimiento')
++ (v.mes === actual ? ` hasta hoy, ${fechaLarga(hoy())}. El mes no ha terminado.` : ' en el mes.');
+$('gm-ver').classList.toggle('oculto', !v.gastos.length);
+const porCat = CATEGORIAS.map(c => {
+const suyos = v.gastos.filter(g => g.categoria === c);
+return { c, n: suyos.length, valor: sumaValor(suyos) };
+}).filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor);
+const grupo = (titulo, lista, subtotal) => {
+if (!lista.length) return [];
+const cabeza = crear('h3', 'mes-grupo', titulo), filas = crear('div', 'categorias');
+cabeza.append(crear('b', '', pesos(subtotal)));
+filas.append(...lista.map(x => filaCategoria(x.c, plural(x.n, 'pago'), x.valor, x.valor / porCat[0].valor)));
+return [cabeza, filas];
+};
+$('gm-grupos').replaceChildren(
+...grupo('Cada mes', porCat.filter(x => CADA_MES.includes(x.c)), v.cada),
+...grupo('De vez en cuando', porCat.filter(x => !CADA_MES.includes(x.c)), v.ocasional));
+const normal = mesNormal(meses), haceUnAnio = sumarMes(actual, -11);
+$('gm-normal').textContent = normal.n ? pesos(normal.valor) : '–';
+$('gm-normal-pie').textContent = normal.n === 1 ? `según ${nombreMes(normal.desde).toLowerCase()}`
+: normal.n ? `promedio de ${normal.n} meses completos`
+: normal.desde ? `sale cuando termine ${nombreMes(normal.desde).toLowerCase()}`
+: 'sale con tus tanqueadas';
+$('gm-ocasional').textContent = pesos(meses.filter(m => m.mes >= haceUnAnio).reduce((s, m) => s + m.ocasional, 0));
+$('gm-tabla').replaceChildren(tablaAnalisis(['Mes', 'Cada mes', 'De vez en cuando', 'Total'], meses.slice(-13).reverse().map(m => {
+const b = crear('button', 'mes-boton', mesCorto(m.mes).replace(' de ', ' '));
+b.type = 'button';
+if (m === v) b.setAttribute('aria-current', 'true');
+if (m.mes === actual) b.append(crear('small', '', 'en curso'));
+b.addEventListener('click', () => elegirMes(m.mes));
+return [b, pesos(m.cada), pesos(m.ocasional), pesos(m.total)];
+})));
+}
+function elegirMes(m) {
+mesGt = m;
+pintarMeses();
+}
+function elegirVistaGt(vista) {
+$('gt-periodo').classList.toggle('oculto', vista !== 'periodo');
+$('gt-meses').classList.toggle('oculto', vista !== 'meses');
+document.querySelectorAll('[data-vista-gt]').forEach(b => {
+b.classList.toggle('activo', b.dataset.vistaGt === vista);
+b.setAttribute('aria-pressed', String(b.dataset.vistaGt === vista));
+});
+}
+document.querySelectorAll('[data-vista-gt]').forEach(b => b.addEventListener('click', () => elegirVistaGt(b.dataset.vistaGt)));
+function verMovimientosDe(m) {
+const [a, n] = m.split('-').map(Number);
+const ultimoDia = new Date(a, n, 0).toLocaleDateString('en-CA');
+$('gt-desde').value = m + '-01';
+$('gt-hasta').value = ultimoDia > hoy() ? hoy() : ultimoDia;
+elegirPeriodo('rango');
+elegirVistaGt('periodo');
+}
 async function cargarOtros() {
 const { data, error } = await db
 .from('otros_gastos')
